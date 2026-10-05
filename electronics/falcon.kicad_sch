@@ -1,0 +1,1230 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "58f1c182-af43-453d-acbf-8c638d15e2c3")
+	(paper "A4")
+	(lib_symbols
+		(symbol "Mechanical:MountingHole"
+			(pin_names
+				(offset 1.016)
+			)
+			(exclude_from_sim no)
+			(in_bom no)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "H"
+				(at 0 5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "MountingHole"
+				(at 0 3.175 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Mounting Hole without connection"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "mounting hole"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "MountingHole*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "MountingHole_0_1"
+				(circle
+					(center 0 0)
+					(radius 1.27)
+					(stroke
+						(width 1.27)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+	)
+	(junction
+		(at 154.305 76.835)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "27a62310-36af-432f-af03-3a57a76bba97")
+	)
+	(junction
+		(at 149.225 110.49)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "bd84995d-6818-43d9-b8ec-daca62c9983e")
+	)
+	(junction
+		(at 149.225 135.255)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "e0e5682f-166a-4405-867d-5d15aafb3f82")
+	)
+	(bus
+		(pts
+			(xy 130.175 135.255) (xy 149.225 135.255)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "02ece0fc-31cd-41f2-bf74-9a14997c1194")
+	)
+	(bus
+		(pts
+			(xy 149.225 84.455) (xy 149.225 110.49)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0f26e483-677e-4813-bf7d-aa2821748a33")
+	)
+	(bus
+		(pts
+			(xy 138.43 73.025) (xy 151.765 73.025)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 69 184 49 1)
+		)
+		(uuid "2a3eb3df-cd3f-43c7-a269-dd84c74d8a2e")
+	)
+	(bus
+		(pts
+			(xy 154.305 57.15) (xy 154.305 76.835)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "2e4c9cf8-fee9-4e68-afa9-02238508f362")
+	)
+	(bus
+		(pts
+			(xy 130.175 160.02) (xy 149.225 160.02)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "3f9b63d8-037e-43a7-b748-f617aa2739e0")
+	)
+	(wire
+		(pts
+			(xy 163.195 54.61) (xy 148.59 54.61)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "4db8d3af-c16b-4dc0-a1b2-7b54cc67f457")
+	)
+	(bus
+		(pts
+			(xy 154.305 76.835) (xy 154.305 105.41)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "78aa39ef-f4fd-4083-b363-3aa8a6b93a8c")
+	)
+	(bus
+		(pts
+			(xy 151.765 73.025) (xy 151.765 107.315)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 69 184 49 1)
+		)
+		(uuid "85244608-9604-4558-952e-2c6d5e6a49b0")
+	)
+	(wire
+		(pts
+			(xy 138.43 66.04) (xy 148.59 66.04)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "868ae18c-070b-4deb-be9b-ceb93f7d40b9")
+	)
+	(bus
+		(pts
+			(xy 138.43 76.835) (xy 154.305 76.835)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "96be6567-3f1a-4b4f-85be-2d6f8a0c0855")
+	)
+	(bus
+		(pts
+			(xy 149.225 135.255) (xy 149.225 160.02)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "97e33ec1-4c5f-4f91-9145-4e6057687629")
+	)
+	(bus
+		(pts
+			(xy 130.175 110.49) (xy 149.225 110.49)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9c8fd2c0-6ecd-4cd9-a117-6e6af26f6ac0")
+	)
+	(wire
+		(pts
+			(xy 148.59 54.61) (xy 148.59 66.04)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a6bb5124-afd8-411a-891d-e9ee8e717139")
+	)
+	(bus
+		(pts
+			(xy 151.765 107.315) (xy 163.195 107.315)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 69 184 49 1)
+		)
+		(uuid "aef42dfe-aa0e-42bf-a0e6-d221a27d44af")
+	)
+	(bus
+		(pts
+			(xy 163.195 57.15) (xy 154.305 57.15)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "bccb16b9-0f22-42d5-b70f-4443f12e4fbd")
+	)
+	(wire
+		(pts
+			(xy 138.43 69.215) (xy 156.845 69.215)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c034e9d6-7a75-4496-a4d4-46502f0e3fd2")
+	)
+	(wire
+		(pts
+			(xy 156.845 69.215) (xy 156.845 103.505)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d3994141-a125-4b7b-b718-14fef3404b53")
+	)
+	(bus
+		(pts
+			(xy 149.225 110.49) (xy 149.225 135.255)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "de89b3c5-e1c6-41d4-8cd3-55abb00b34f2")
+	)
+	(bus
+		(pts
+			(xy 138.43 80.645) (xy 163.195 80.645)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "e19a47ad-f082-4294-b08e-5a651c5eae9f")
+	)
+	(wire
+		(pts
+			(xy 156.845 103.505) (xy 163.195 103.505)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "e4696691-7c5e-432c-ac80-a09b19364a2f")
+	)
+	(bus
+		(pts
+			(xy 138.43 84.455) (xy 149.225 84.455)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ea2cee28-3092-4559-a51d-219d33ed055b")
+	)
+	(bus
+		(pts
+			(xy 154.305 105.41) (xy 163.195 105.41)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "fcb46a44-3308-4f5a-be7a-18dc733b2ea4")
+	)
+	(symbol
+		(lib_id "Mechanical:MountingHole")
+		(at 173.355 187.325 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7cbd05c1-472e-4bc1-82c0-15bdabad4da5")
+		(property "Reference" "H3"
+			(at 170.815 186.0549 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "MountingHole"
+			(at 170.815 188.5949 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" ""
+			(at 173.355 187.325 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 173.355 187.325 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Mounting Hole without connection"
+			(at 173.355 187.325 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
+					(reference "H3")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Mechanical:MountingHole")
+		(at 173.355 175.26 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "ca4b3f0b-4237-4bd2-8e5c-7d9ff294cd14")
+		(property "Reference" "H1"
+			(at 170.815 173.9899 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "MountingHole"
+			(at 170.815 176.5299 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" ""
+			(at 173.355 175.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 173.355 175.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Mounting Hole without connection"
+			(at 173.355 175.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
+					(reference "H1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Mechanical:MountingHole")
+		(at 173.355 180.975 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "ec52f7d5-bc98-4b27-85d1-f92c4a837e62")
+		(property "Reference" "H2"
+			(at 170.815 179.7049 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "MountingHole"
+			(at 170.815 182.2449 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" ""
+			(at 173.355 180.975 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 173.355 180.975 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Mounting Hole without connection"
+			(at 173.355 180.975 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
+					(reference "H2")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Mechanical:MountingHole")
+		(at 173.355 193.04 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "fe7fbaa5-0095-477d-bdaf-dbf773fbd93b")
+		(property "Reference" "H4"
+			(at 170.815 191.7699 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "MountingHole"
+			(at 170.815 194.3099 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" ""
+			(at 173.355 193.04 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 173.355 193.04 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Mounting Hole without connection"
+			(at 173.355 193.04 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
+					(reference "H4")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(sheet
+		(at 57.15 73.025)
+		(size 20.955 15.24)
+		(exclude_from_sim yes)
+		(in_bom no)
+		(on_board no)
+		(dnp yes)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "0b6aa03f-55c7-4936-8bbd-cc6925f14e79")
+		(property "Sheetname" "Ejection"
+			(at 57.15 72.3134 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "ejection.kicad_sch"
+			(at 57.15 88.8496 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "EJECTION" input
+			(at 78.105 80.645 0)
+			(uuid "e3588ecb-5dee-464c-9242-d3e1dc77c777")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
+					(page "10")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 108.585 34.925)
+		(size 21.59 15.24)
+		(exclude_from_sim yes)
+		(in_bom no)
+		(on_board no)
+		(dnp yes)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "0d55b3c9-a012-47d0-9594-86c18d572950")
+		(property "Sheetname" "Power"
+			(at 108.585 34.2134 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "power.kicad_sch"
+			(at 108.585 50.7496 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 108.585 127.635)
+		(size 21.59 15.24)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "753e1116-bbfa-477a-99fe-c853a6dc1268")
+		(property "Sheetname" "Baro"
+			(at 108.585 126.9234 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "baro.kicad_sch"
+			(at 108.585 143.4596 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "I2C{SCL SDA}" bidirectional
+			(at 130.175 135.255 0)
+			(uuid "f8aa2e06-cb90-4a3f-8c09-21360ef1fc55")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
+					(page "5")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 163.195 73.025)
+		(size 20.955 15.24)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "7dd9b7c6-b27c-4317-a7c6-bbf977752371")
+		(property "Sheetname" "GNSS"
+			(at 163.195 72.3134 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "gnss.kicad_sch"
+			(at 163.195 88.8496 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "UART_GNSS{RX TX}" bidirectional
+			(at 163.195 80.645 180)
+			(uuid "14b39870-c49a-4c90-bee2-dd73816cc26c")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
+					(page "7")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 163.195 97.79)
+		(size 33.655 15.24)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "84574f86-7948-49e2-bcb0-b98d09c53b88")
+		(property "Sheetname" "LoRa"
+			(at 163.195 97.0784 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "lora.kicad_sch"
+			(at 163.195 113.6146 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "CS" input
+			(at 163.195 103.505 180)
+			(uuid "a620e1ab-8f51-4dac-94b4-470056d3d4df")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "SPI{SCK MOSI MISO}" bidirectional
+			(at 163.195 105.41 180)
+			(uuid "e51f327f-baeb-415e-af8b-433bc24d0a19")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "LORA{RST BUSY RXEN TXEN IRQ}" bidirectional
+			(at 163.195 107.315 180)
+			(uuid "e9262aea-85c1-44dd-92fe-4547abc6f1db")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(color 69 184 49 1)
+				)
+				(justify left)
+			)
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
+					(page "8")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 100.33 61.595)
+		(size 38.1 27.305)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "8a270ea8-f3f7-4102-95bc-402af65a6e39")
+		(property "Sheetname" "MCU"
+			(at 100.33 60.8834 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "mcu.kicad_sch"
+			(at 100.33 89.4846 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "UART_GNSS{RX TX}" bidirectional
+			(at 138.43 80.645 0)
+			(uuid "61ba45b1-ebe4-4b33-bd19-b2ae89fe72f5")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "FLASH_CS" output
+			(at 138.43 66.04 0)
+			(uuid "2a3da8a6-a025-4ae7-8dad-eccea2152138")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "LORA_CS" output
+			(at 138.43 69.215 0)
+			(uuid "6f9f3a8d-7937-4cde-841f-fea09defd815")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "SPI{SCK MOSI MISO}" bidirectional
+			(at 138.43 76.835 0)
+			(uuid "c48bdef3-df04-4e42-8f4d-3d3e8dae68ea")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "LORA{RST BUSY RXEN TXEN IRQ}" bidirectional
+			(at 138.43 73.025 0)
+			(uuid "67ceb945-8f27-4ba6-85a9-e26a04444edb")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(color 69 184 49 1)
+				)
+				(justify right)
+			)
+		)
+		(pin "I2C{SCL SDA}" bidirectional
+			(at 138.43 84.455 0)
+			(uuid "75a383bf-8e0b-4c7c-bf0a-440dc3a96dc8")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 108.585 102.87)
+		(size 21.59 15.24)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "c371e549-e7fb-4998-b8c3-4b52ff81be45")
+		(property "Sheetname" "IMU"
+			(at 108.585 102.1584 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "imu.kicad_sch"
+			(at 108.585 118.6946 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "I2C{SCL SDA}" bidirectional
+			(at 130.175 110.49 0)
+			(uuid "a878b904-d3f2-45c5-a7dc-3294eb1d5540")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 108.585 152.4)
+		(size 21.59 15.24)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "c5539d38-ada9-4cc0-8330-b6a090e034a0")
+		(property "Sheetname" "Mag"
+			(at 108.585 151.6884 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "mag.kicad_sch"
+			(at 108.585 168.2246 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "I2C{SCL SDA}" bidirectional
+			(at 130.175 160.02 0)
+			(uuid "26490bd5-c948-495d-b615-b22b43d4e39c")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
+					(page "6")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 163.195 48.26)
+		(size 20.955 15.24)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "ddab4b05-1c9a-4b4c-9a92-e0f48787fb7e")
+		(property "Sheetname" "Storage"
+			(at 163.195 47.5484 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "storage.kicad_sch"
+			(at 163.195 64.0846 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "CS" input
+			(at 163.195 54.61 180)
+			(uuid "aa348bf5-3afd-49a7-9367-5e7dcb9a5da3")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "SPI{SCK MOSI MISO}" bidirectional
+			(at 163.195 57.15 180)
+			(uuid "b6bf2801-a336-4083-b35a-0c08b5ccc2ad")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
+					(page "9")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

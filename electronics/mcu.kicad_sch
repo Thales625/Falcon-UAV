@@ -2209,7 +2209,7 @@
 	)
 	(rectangle
 		(start 195.58 68.58)
-		(end 210.82 135.255)
+		(end 210.82 118.745)
 		(stroke
 			(width 0)
 			(type dash)
@@ -2468,6 +2468,10 @@
 		(uuid "b87b14eb-62bd-4711-b841-f6973b31a46d")
 	)
 	(no_connect
+		(at 170.18 95.25)
+		(uuid "c8e157db-0828-448d-a5a9-9e753a4d578e")
+	)
+	(no_connect
 		(at 119.38 102.87)
 		(uuid "e1f6aff6-6926-4f90-9def-dda5a65f5da4")
 	)
@@ -2647,16 +2651,6 @@
 	)
 	(wire
 		(pts
-			(xy 198.755 127) (xy 201.295 127)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "11951884-003f-41b3-8644-a07eedd88105")
-	)
-	(wire
-		(pts
 			(xy 78.105 98.425) (xy 95.885 98.425)
 		)
 		(stroke
@@ -2714,16 +2708,6 @@
 			(type default)
 		)
 		(uuid "1e53c08c-1f7e-4420-945b-d9d221cdcb3c")
-	)
-	(wire
-		(pts
-			(xy 201.295 121.285) (xy 201.295 124.46)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "24f1eba4-d4fd-4099-878f-13cc058661a4")
 	)
 	(bus
 		(pts
@@ -3007,16 +2991,6 @@
 		)
 		(uuid "b7443d58-cbed-4f8f-a297-e7f873cdd56b")
 	)
-	(polyline
-		(pts
-			(xy 195.58 118.745) (xy 210.82 118.745)
-		)
-		(stroke
-			(width 0)
-			(type dot)
-		)
-		(uuid "c11854c4-4eac-4d28-a275-80985b9b6a22")
-	)
 	(wire
 		(pts
 			(xy 95.25 120.65) (xy 95.885 120.65)
@@ -3137,7 +3111,7 @@
 		)
 		(uuid "fa93bda8-aede-4e8d-8fb1-478cea8015a7")
 	)
-	(label "PWM_4"
+	(label "PWM_3"
 		(at 201.295 71.755 180)
 		(effects
 			(font
@@ -3247,7 +3221,7 @@
 		)
 		(uuid "558b9802-305c-4977-b1d8-0b0d95581e97")
 	)
-	(label "PWM_2"
+	(label "PWM_1"
 		(at 201.295 104.775 180)
 		(effects
 			(font
@@ -3266,16 +3240,6 @@
 			(justify right bottom)
 		)
 		(uuid "706a861d-8338-4086-8390-a0be6a59f445")
-	)
-	(label "PWM_1"
-		(at 201.295 121.285 180)
-		(effects
-			(font
-				(size 1 1)
-			)
-			(justify right bottom)
-		)
-		(uuid "74116a74-b0d0-46b7-b30a-20bebd678325")
 	)
 	(label "SDA"
 		(at 107.315 62.23 180)
@@ -3347,17 +3311,7 @@
 		)
 		(uuid "9b9b1958-6ab8-4ddc-b428-76939f6b6c28")
 	)
-	(label "PWM_1"
-		(at 170.18 95.25 0)
-		(effects
-			(font
-				(size 1 1)
-			)
-			(justify left bottom)
-		)
-		(uuid "9eeda9f9-5f22-4c31-9817-414f3dca6940")
-	)
-	(label "PWM_3"
+	(label "PWM_2"
 		(at 170.18 90.17 0)
 		(effects
 			(font
@@ -3387,7 +3341,7 @@
 		)
 		(uuid "a37334bb-9f7f-45e1-a472-58665795a4ef")
 	)
-	(label "PWM_3"
+	(label "PWM_2"
 		(at 201.295 88.265 180)
 		(effects
 			(font
@@ -3497,7 +3451,7 @@
 		)
 		(uuid "c37573a6-28d4-49fa-81a5-5c3897e4cf89")
 	)
-	(label "PWM_4"
+	(label "PWM_3"
 		(at 170.18 87.63 0)
 		(effects
 			(font
@@ -3547,7 +3501,7 @@
 		)
 		(uuid "d06978c5-e2eb-4c6b-b159-27713ef4be64")
 	)
-	(label "PWM_2"
+	(label "PWM_1"
 		(at 170.18 92.71 0)
 		(effects
 			(font
@@ -5093,84 +5047,6 @@
 		)
 	)
 	(symbol
-		(lib_id "power:+5V")
-		(at 198.755 127 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "64aefbeb-1904-41b3-9f14-643f29f9cb13")
-		(property "Reference" "#PWR053"
-			(at 198.755 130.81 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "+5V"
-			(at 198.755 124.46 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify bottom)
-			)
-		)
-		(property "Footprint" ""
-			(at 198.755 127 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 198.755 127 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"+5V\""
-			(at 198.755 127 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "f772df4b-36a5-4208-90f0-d5383ca73397")
-		)
-		(instances
-			(project "falcon"
-				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3/8a270ea8-f3f7-4102-95bc-402af65a6e39"
-					(reference "#PWR053")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "power:+3V3")
 		(at 181.61 43.815 0)
 		(unit 1)
@@ -6123,89 +5999,6 @@
 		)
 	)
 	(symbol
-		(lib_id "Connector:Conn_01x03_Pin")
-		(at 206.375 127 0)
-		(mirror y)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "9f2e8dc2-8abd-475a-9f75-3c611b90e9e7")
-		(property "Reference" "J10"
-			(at 209.55 127 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "Conn_01x03_Pin"
-			(at 207.645 127 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Horizontal"
-			(at 206.375 127 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 206.375 127 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Generic connector, single row, 01x03, script generated"
-			(at 206.375 127 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "3"
-			(uuid "91f5f8e3-3e2d-4bc1-8099-3e96d19b324e")
-		)
-		(pin "1"
-			(uuid "a5690bec-8502-497b-a4c5-fa2ac1ad4558")
-		)
-		(pin "2"
-			(uuid "652fc9e5-314e-483d-9e9f-8c382b11c508")
-		)
-		(instances
-			(project "falcon"
-				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3/8a270ea8-f3f7-4102-95bc-402af65a6e39"
-					(reference "J10")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "Device:R")
 		(at 97.155 57.785 0)
 		(mirror x)
@@ -6237,7 +6030,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
 			(at 95.377 57.785 90)
 			(hide yes)
 			(show_name no)
@@ -6393,7 +6186,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
 			(at 109.093 57.785 90)
 			(hide yes)
 			(show_name no)
@@ -6761,83 +6554,6 @@
 			(project "falcon"
 				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3/8a270ea8-f3f7-4102-95bc-402af65a6e39"
 					(reference "#PWR09")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 201.295 129.54 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "e272f43f-131d-49b2-86f2-637524ffef19")
-		(property "Reference" "#PWR073"
-			(at 201.295 135.89 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 201.295 133.35 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 201.295 129.54 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 201.295 129.54 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 201.295 129.54 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "e59de20b-9754-411a-aa8a-c5e28f6b3c4e")
-		)
-		(instances
-			(project "falcon"
-				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3/8a270ea8-f3f7-4102-95bc-402af65a6e39"
-					(reference "#PWR073")
 					(unit 1)
 				)
 			)

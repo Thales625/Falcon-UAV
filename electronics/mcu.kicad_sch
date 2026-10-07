@@ -2268,8 +2268,8 @@
 		(uuid "b92b3ca8-3e5f-4d67-92ea-dbbf7e6a79ed")
 	)
 	(rectangle
-		(start 92.8238 73.66)
-		(end 105.41 91.44)
+		(start 92.8238 71.12)
+		(end 105.41 88.9)
 		(stroke
 			(width 0)
 			(type dash)
@@ -2314,7 +2314,7 @@
 	)
 	(text "Ejection"
 		(exclude_from_sim no)
-		(at 92.71 73.66 0)
+		(at 92.71 71.12 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -2832,6 +2832,16 @@
 	)
 	(wire
 		(pts
+			(xy 102.235 80.01) (xy 119.38 80.01)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "691fd3c2-d333-4cde-9e13-f3634c75c4f7")
+	)
+	(wire
+		(pts
 			(xy 175.895 51.435) (xy 175.895 52.07)
 		)
 		(stroke
@@ -2970,16 +2980,6 @@
 			(type default)
 		)
 		(uuid "b3a45fac-2d61-40f4-89a8-03ad074a6f82")
-	)
-	(wire
-		(pts
-			(xy 102.235 82.55) (xy 119.38 82.55)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "b4de72fa-faff-4edf-9a78-207490b8527b")
 	)
 	(bus
 		(pts
@@ -3182,7 +3182,7 @@
 		(uuid "26894b98-3884-45c8-b648-d06f9524821f")
 	)
 	(label "SCL"
-		(at 119.38 85.09 180)
+		(at 119.38 87.63 180)
 		(effects
 			(font
 				(size 1 1)
@@ -3272,7 +3272,7 @@
 		(uuid "85bf52e2-75f1-4fb6-adf4-829fb5e4becf")
 	)
 	(label "BAT_SENSE"
-		(at 119.38 80.01 180)
+		(at 119.38 82.55 180)
 		(effects
 			(font
 				(size 1 1)
@@ -3332,7 +3332,7 @@
 		(uuid "a2b982ae-eb5f-45ba-81e1-8389c4f156b1")
 	)
 	(label "SDA"
-		(at 119.38 87.63 180)
+		(at 119.38 85.09 180)
 		(effects
 			(font
 				(size 1 1)
@@ -3737,7 +3737,7 @@
 	)
 	(symbol
 		(lib_id "power:VCC")
-		(at 102.235 80.01 0)
+		(at 102.235 77.47 0)
 		(mirror y)
 		(unit 1)
 		(body_style 1)
@@ -3748,7 +3748,7 @@
 		(dnp no)
 		(uuid "1adf5691-55fd-48da-a936-c185405da7df")
 		(property "Reference" "#PWR05"
-			(at 102.235 83.82 0)
+			(at 102.235 81.28 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3759,7 +3759,7 @@
 			)
 		)
 		(property "Value" "BAT+"
-			(at 102.235 77.47 0)
+			(at 102.235 74.93 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -3770,7 +3770,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 102.235 80.01 0)
+			(at 102.235 77.47 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3781,7 +3781,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 102.235 80.01 0)
+			(at 102.235 77.47 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3792,7 +3792,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"VCC\""
-			(at 102.235 80.01 0)
+			(at 102.235 77.47 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4021,7 +4021,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 102.235 85.09 0)
+		(at 102.235 82.55 0)
 		(mirror y)
 		(unit 1)
 		(body_style 1)
@@ -4032,7 +4032,7 @@
 		(dnp no)
 		(uuid "2c32554c-9934-4abf-9d8d-ab079d1daf68")
 		(property "Reference" "#PWR069"
-			(at 102.235 91.44 0)
+			(at 102.235 88.9 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4043,7 +4043,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 102.235 88.9 0)
+			(at 102.235 86.36 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -4053,7 +4053,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 102.235 85.09 0)
+			(at 102.235 82.55 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4064,7 +4064,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 102.235 85.09 0)
+			(at 102.235 82.55 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4075,7 +4075,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 102.235 85.09 0)
+			(at 102.235 82.55 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5284,7 +5284,7 @@
 	)
 	(symbol
 		(lib_id "Connector:Conn_01x03_Pin")
-		(at 97.155 82.55 0)
+		(at 97.155 80.01 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -5294,7 +5294,7 @@
 		(dnp no)
 		(uuid "754e4b9a-0a1d-49eb-89b4-b3b51ae437d2")
 		(property "Reference" "J6"
-			(at 93.98 82.55 90)
+			(at 93.98 80.01 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -5304,7 +5304,7 @@
 			)
 		)
 		(property "Value" "Conn_01x03_Pin"
-			(at 95.885 82.55 90)
+			(at 95.885 80.01 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -5314,7 +5314,7 @@
 			)
 		)
 		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical"
-			(at 97.155 82.55 0)
+			(at 97.155 80.01 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5325,7 +5325,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 97.155 82.55 0)
+			(at 97.155 80.01 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5336,7 +5336,7 @@
 			)
 		)
 		(property "Description" "Generic connector, single row, 01x03, script generated"
-			(at 97.155 82.55 0)
+			(at 97.155 80.01 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6030,7 +6030,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
 			(at 95.377 57.785 90)
 			(hide yes)
 			(show_name no)
@@ -6186,7 +6186,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
 			(at 109.093 57.785 90)
 			(hide yes)
 			(show_name no)
@@ -6746,7 +6746,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
 			(at 95.377 47.625 90)
 			(hide yes)
 			(show_name no)
@@ -6903,7 +6903,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
 			(at 105.537 47.625 90)
 			(hide yes)
 			(show_name no)

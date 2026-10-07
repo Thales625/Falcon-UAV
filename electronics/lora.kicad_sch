@@ -1413,7 +1413,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Value" "220uF"
+		(property "Value" "1000uF"
 			(at 142.875 76.835 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1424,7 +1424,7 @@
 				(justify left top)
 			)
 		)
-		(property "Footprint" "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm"
+		(property "Footprint" "Capacitor_THT:CP_Radial_D10.0mm_P5.00mm"
 			(at 143.8402 79.375 0)
 			(hide yes)
 			(show_name no)

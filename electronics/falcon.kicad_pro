@@ -39,9 +39,9 @@
         "other_text_thickness": 0.15,
         "other_text_upright": false,
         "pads": {
-          "drill": 0.0,
-          "height": 0.7,
-          "width": 1.625
+          "drill": 1.0,
+          "height": 1.2,
+          "width": 2.0
         },
         "silk_line_width": 0.1,
         "silk_text_italic": false,
@@ -712,15 +712,11 @@
     ],
     [
       "c371e549-e7fb-4998-b8c3-4b52ff81be45",
-      "IMU"
+      "Sensors"
     ],
     [
       "753e1116-bbfa-477a-99fe-c853a6dc1268",
       "Baro"
-    ],
-    [
-      "c5539d38-ada9-4cc0-8330-b6a090e034a0",
-      "Mag"
     ],
     [
       "7dd9b7c6-b27c-4317-a7c6-bbf977752371",

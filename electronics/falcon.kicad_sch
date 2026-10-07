@@ -117,12 +117,6 @@
 		(color 0 0 0 0)
 		(uuid "bd84995d-6818-43d9-b8ec-daca62c9983e")
 	)
-	(junction
-		(at 149.225 135.255)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "e0e5682f-166a-4405-867d-5d15aafb3f82")
-	)
 	(bus
 		(pts
 			(xy 130.175 135.255) (xy 149.225 135.255)
@@ -163,16 +157,6 @@
 			(type default)
 		)
 		(uuid "2e4c9cf8-fee9-4e68-afa9-02238508f362")
-	)
-	(bus
-		(pts
-			(xy 130.175 160.02) (xy 149.225 160.02)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3f9b63d8-037e-43a7-b748-f617aa2739e0")
 	)
 	(wire
 		(pts
@@ -224,16 +208,6 @@
 			(type default)
 		)
 		(uuid "96be6567-3f1a-4b4f-85be-2d6f8a0c0855")
-	)
-	(bus
-		(pts
-			(xy 149.225 135.255) (xy 149.225 160.02)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "97e33ec1-4c5f-4f91-9145-4e6057687629")
 	)
 	(bus
 		(pts
@@ -697,7 +671,7 @@
 		(instances
 			(project "falcon"
 				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
-					(page "10")
+					(page "9")
 				)
 			)
 		)
@@ -751,10 +725,10 @@
 	(sheet
 		(at 108.585 127.635)
 		(size 21.59 15.24)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
+		(exclude_from_sim yes)
+		(in_bom no)
+		(on_board no)
+		(dnp yes)
 		(fields_autoplaced yes)
 		(stroke
 			(width 0.1524)
@@ -855,7 +829,7 @@
 		(instances
 			(project "falcon"
 				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
-					(page "7")
+					(page "6")
 				)
 			)
 		)
@@ -931,7 +905,7 @@
 		(instances
 			(project "falcon"
 				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
-					(page "8")
+					(page "7")
 				)
 			)
 		)
@@ -1059,7 +1033,7 @@
 			(color 0 0 0 0)
 		)
 		(uuid "c371e549-e7fb-4998-b8c3-4b52ff81be45")
-		(property "Sheetname" "IMU"
+		(property "Sheetname" "Sensors"
 			(at 108.585 102.1584 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1095,62 +1069,6 @@
 			(project "falcon"
 				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
 					(page "4")
-				)
-			)
-		)
-	)
-	(sheet
-		(at 108.585 152.4)
-		(size 21.59 15.24)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "c5539d38-ada9-4cc0-8330-b6a090e034a0")
-		(property "Sheetname" "Mag"
-			(at 108.585 151.6884 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Sheetfile" "mag.kicad_sch"
-			(at 108.585 168.2246 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(pin "I2C{SCL SDA}" bidirectional
-			(at 130.175 160.02 0)
-			(uuid "26490bd5-c948-495d-b615-b22b43d4e39c")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(instances
-			(project "falcon"
-				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
-					(page "6")
 				)
 			)
 		)
@@ -1216,7 +1134,7 @@
 		(instances
 			(project "falcon"
 				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3"
-					(page "9")
+					(page "8")
 				)
 			)
 		)

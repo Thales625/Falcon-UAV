@@ -106,12 +106,6 @@
 		)
 	)
 	(junction
-		(at 154.305 76.835)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "27a62310-36af-432f-af03-3a57a76bba97")
-	)
-	(junction
 		(at 149.225 110.49)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -129,7 +123,7 @@
 	)
 	(bus
 		(pts
-			(xy 149.225 84.455) (xy 149.225 110.49)
+			(xy 149.225 83.82) (xy 149.225 110.49)
 		)
 		(stroke
 			(width 0)
@@ -139,7 +133,7 @@
 	)
 	(bus
 		(pts
-			(xy 138.43 73.025) (xy 151.765 73.025)
+			(xy 138.43 71.12) (xy 151.765 71.12)
 		)
 		(stroke
 			(width 0)
@@ -150,13 +144,13 @@
 	)
 	(bus
 		(pts
-			(xy 154.305 57.15) (xy 154.305 76.835)
+			(xy 154.305 104.14) (xy 154.305 77.47)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "2e4c9cf8-fee9-4e68-afa9-02238508f362")
+		(uuid "31b08fa7-ab52-451c-b2e8-22dbaa2b2c7b")
 	)
 	(wire
 		(pts
@@ -170,17 +164,17 @@
 	)
 	(bus
 		(pts
-			(xy 154.305 76.835) (xy 154.305 105.41)
+			(xy 138.43 77.47) (xy 154.305 77.47)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "78aa39ef-f4fd-4083-b363-3aa8a6b93a8c")
+		(uuid "604fcd38-e892-415a-a4f4-e16ec3fc078f")
 	)
 	(bus
 		(pts
-			(xy 151.765 73.025) (xy 151.765 107.315)
+			(xy 151.765 71.12) (xy 151.765 107.315)
 		)
 		(stroke
 			(width 0)
@@ -201,7 +195,7 @@
 	)
 	(bus
 		(pts
-			(xy 138.43 76.835) (xy 154.305 76.835)
+			(xy 138.43 74.295) (xy 154.305 74.295)
 		)
 		(stroke
 			(width 0)
@@ -250,25 +244,15 @@
 		)
 		(uuid "bccb16b9-0f22-42d5-b70f-4443f12e4fbd")
 	)
-	(wire
+	(bus
 		(pts
-			(xy 138.43 69.215) (xy 156.845 69.215)
+			(xy 154.305 57.15) (xy 154.305 74.295)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "c034e9d6-7a75-4496-a4d4-46502f0e3fd2")
-	)
-	(wire
-		(pts
-			(xy 156.845 69.215) (xy 156.845 103.505)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "d3994141-a125-4b7b-b718-14fef3404b53")
+		(uuid "c957108f-b39c-42e9-b666-8ff0c14c2b82")
 	)
 	(bus
 		(pts
@@ -290,19 +274,9 @@
 		)
 		(uuid "e19a47ad-f082-4294-b08e-5a651c5eae9f")
 	)
-	(wire
-		(pts
-			(xy 156.845 103.505) (xy 163.195 103.505)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "e4696691-7c5e-432c-ac80-a09b19364a2f")
-	)
 	(bus
 		(pts
-			(xy 138.43 84.455) (xy 149.225 84.455)
+			(xy 138.43 83.82) (xy 149.225 83.82)
 		)
 		(stroke
 			(width 0)
@@ -312,7 +286,7 @@
 	)
 	(bus
 		(pts
-			(xy 154.305 105.41) (xy 163.195 105.41)
+			(xy 154.305 104.14) (xy 163.195 104.14)
 		)
 		(stroke
 			(width 0)
@@ -353,7 +327,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
 			(at 173.355 187.325 0)
 			(hide yes)
 			(show_name no)
@@ -428,7 +402,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
 			(at 173.355 175.26 0)
 			(hide yes)
 			(show_name no)
@@ -503,7 +477,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
 			(at 173.355 180.975 0)
 			(hide yes)
 			(show_name no)
@@ -578,7 +552,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
 			(at 173.355 193.04 0)
 			(hide yes)
 			(show_name no)
@@ -871,33 +845,22 @@
 				(justify left top)
 			)
 		)
-		(pin "CS" input
-			(at 163.195 103.505 180)
-			(uuid "a620e1ab-8f51-4dac-94b4-470056d3d4df")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(pin "SPI{SCK MOSI MISO}" bidirectional
-			(at 163.195 105.41 180)
-			(uuid "e51f327f-baeb-415e-af8b-433bc24d0a19")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(pin "LORA{RST BUSY RXEN TXEN IRQ}" bidirectional
+		(pin "LORA{M0 M1 AUX}" bidirectional
 			(at 163.195 107.315 180)
-			(uuid "e9262aea-85c1-44dd-92fe-4547abc6f1db")
+			(uuid "22f761ce-e818-499f-a8ca-adb42e9c49f7")
 			(effects
 				(font
 					(size 1.27 1.27)
-					(color 69 184 49 1)
+				)
+				(justify left)
+			)
+		)
+		(pin "UART_LORA{RX TX}" bidirectional
+			(at 163.195 104.14 180)
+			(uuid "53505352-4b30-490c-990c-f5420b8703a3")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 				(justify left)
 			)
@@ -968,18 +931,8 @@
 				(justify right)
 			)
 		)
-		(pin "LORA_CS" output
-			(at 138.43 69.215 0)
-			(uuid "6f9f3a8d-7937-4cde-841f-fea09defd815")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
 		(pin "SPI{SCK MOSI MISO}" bidirectional
-			(at 138.43 76.835 0)
+			(at 138.43 74.295 0)
 			(uuid "c48bdef3-df04-4e42-8f4d-3d3e8dae68ea")
 			(effects
 				(font
@@ -988,9 +941,19 @@
 				(justify right)
 			)
 		)
-		(pin "LORA{RST BUSY RXEN TXEN IRQ}" bidirectional
-			(at 138.43 73.025 0)
-			(uuid "67ceb945-8f27-4ba6-85a9-e26a04444edb")
+		(pin "I2C{SCL SDA}" bidirectional
+			(at 138.43 83.82 0)
+			(uuid "75a383bf-8e0b-4c7c-bf0a-440dc3a96dc8")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "LORA{M0 M1 AUX}" bidirectional
+			(at 138.43 71.12 0)
+			(uuid "2f458e39-e417-4e4f-9d4b-45bf1063e254")
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -999,9 +962,9 @@
 				(justify right)
 			)
 		)
-		(pin "I2C{SCL SDA}" bidirectional
-			(at 138.43 84.455 0)
-			(uuid "75a383bf-8e0b-4c7c-bf0a-440dc3a96dc8")
+		(pin "UART_LORA{RX TX}" bidirectional
+			(at 138.43 77.47 0)
+			(uuid "505b6589-d663-4099-8447-1454af94c8ec")
 			(effects
 				(font
 					(size 1.27 1.27)

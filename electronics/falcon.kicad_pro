@@ -39,9 +39,9 @@
         "other_text_thickness": 0.15,
         "other_text_upright": false,
         "pads": {
-          "drill": 1.0,
-          "height": 1.2,
-          "width": 2.0
+          "drill": 0.0,
+          "height": 0.0,
+          "width": 0.0
         },
         "silk_line_width": 0.1,
         "silk_text_italic": false,
@@ -60,11 +60,11 @@
           "hatch_smoothing_level": 0,
           "hatch_smoothing_value": 0.1,
           "hatch_thickness": 1.0,
-          "min_clearance": 0.5,
+          "min_clearance": 0.7,
           "min_island_area": 10.0,
           "min_thickness": 0.25,
           "pad_connection": 2,
-          "remove_islands": 0,
+          "remove_islands": 1,
           "thermal_relief_gap": 0.5,
           "thermal_relief_spoke_width": 0.5
         }
@@ -694,7 +694,7 @@
         "uuid": "58f1c182-af43-453d-acbf-8c638d15e2c3"
       }
     ],
-    "used_designators": "IC1,H1-4,J1-10,R1-23,D1-2,C1-22,Q1-2,U1-10,#PWR1-76",
+    "used_designators": "IC1,H1-4,J1-11,R1-23,D1-2,C1-22,Q1-2,U1-10,#PWR1-76",
     "variants": []
   },
   "sheets": [

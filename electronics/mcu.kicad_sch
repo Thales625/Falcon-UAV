@@ -2734,6 +2734,12 @@
 		(uuid "0e022321-14be-461c-83c1-d54bab3051a2")
 	)
 	(junction
+		(at 187.96 132.08)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "11cbeaad-f327-4a2b-8394-c40a153e0492")
+	)
+	(junction
 		(at 97.155 51.435)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -2744,6 +2750,12 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "3815ef38-ad01-4a17-8131-47eec2542067")
+	)
+	(junction
+		(at 187.96 124.46)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "4631a4b7-c1b9-4a94-a18c-028005b82b1d")
 	)
 	(junction
 		(at 128.905 43.815)
@@ -2802,7 +2814,7 @@
 		(uuid "7802213d-cd76-4153-b60b-aca339bb4699")
 	)
 	(no_connect
-		(at 119.38 80.01)
+		(at 119.38 87.63)
 		(uuid "8fa65be6-d315-4f26-ac8d-f7be17c8d4e1")
 	)
 	(no_connect
@@ -3372,6 +3384,16 @@
 		)
 		(uuid "b3a45fac-2d61-40f4-89a8-03ad074a6f82")
 	)
+	(wire
+		(pts
+			(xy 181.61 124.46) (xy 187.96 124.46)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b4332fc8-8a28-416e-a6e0-816a46072212")
+	)
 	(bus
 		(pts
 			(xy 190.5 65.405) (xy 190.5 77.47)
@@ -3431,6 +3453,16 @@
 			(type default)
 		)
 		(uuid "def61a3a-4f7e-45f6-a4e0-dc6c64b672cc")
+	)
+	(wire
+		(pts
+			(xy 181.61 132.08) (xy 187.96 132.08)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "dfd252a9-e0b6-4620-8d27-52c9f5a3ecac")
 	)
 	(wire
 		(pts
@@ -3574,7 +3606,7 @@
 		(uuid "26894b98-3884-45c8-b648-d06f9524821f")
 	)
 	(label "SCL"
-		(at 119.38 87.63 180)
+		(at 119.38 80.01 180)
 		(effects
 			(font
 				(size 1 1)
@@ -3684,7 +3716,7 @@
 		(uuid "84c80151-50cc-4650-a454-e133260ed57e")
 	)
 	(label "BAT_SENSE"
-		(at 119.38 82.55 180)
+		(at 119.38 85.09 180)
 		(effects
 			(font
 				(size 1 1)
@@ -3734,7 +3766,7 @@
 		(uuid "a2b982ae-eb5f-45ba-81e1-8389c4f156b1")
 	)
 	(label "SDA"
-		(at 119.38 85.09 180)
+		(at 119.38 82.55 180)
 		(effects
 			(font
 				(size 1 1)
@@ -4199,6 +4231,87 @@
 			(project "falcon"
 				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3/8a270ea8-f3f7-4102-95bc-402af65a6e39"
 					(reference "R2")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C_Polarized")
+		(at 118.11 47.625 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "18c4daaa-c2d7-4c40-8048-f62ea9609188")
+		(property "Reference" "C13"
+			(at 118.11 46.355 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Value" "1000uF"
+			(at 118.11 48.895 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(property "Footprint" "Capacitor_THT:CP_Radial_D10.0mm_P5.00mm"
+			(at 119.0752 51.435 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 118.11 47.625 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Polarized capacitor"
+			(at 118.11 47.625 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "e6e0670e-f67c-49a4-a473-c33c5ddd4b21")
+		)
+		(pin "2"
+			(uuid "3e0a7a20-7e64-4b38-89e2-bcd96ab8bb03")
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3/8a270ea8-f3f7-4102-95bc-402af65a6e39"
+					(reference "C13")
 					(unit 1)
 				)
 			)
@@ -5304,7 +5417,7 @@
 				(justify right bottom)
 			)
 		)
-		(property "Value" "1uF"
+		(property "Value" "47uF"
 			(at 162.56 55.88 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6149,87 +6262,6 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 118.11 47.625 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "8269f492-c361-4c39-b0db-9d3adb64a3ed")
-		(property "Reference" "C13"
-			(at 118.11 46.355 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Value" "10uF"
-			(at 118.11 48.895 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric_Pad1.33x1.80mm_HandSolder"
-			(at 119.0752 51.435 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 118.11 47.625 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Unpolarized capacitor"
-			(at 118.11 47.625 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "fb167859-2c41-48c9-a04f-966eea0cb011")
-		)
-		(pin "2"
-			(uuid "1ba2e53e-365c-45d4-a8af-482bf1d389a6")
-		)
-		(instances
-			(project "falcon"
-				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3/8a270ea8-f3f7-4102-95bc-402af65a6e39"
-					(reference "C13")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:C")
 		(at 139.7 47.625 0)
 		(unit 1)
 		(body_style 1)
@@ -6331,7 +6363,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Value" "1uF"
+		(property "Value" "47uF"
 			(at 128.905 48.895 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6808,7 +6840,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
 			(at 95.377 57.785 90)
 			(hide yes)
 			(show_name no)
@@ -7047,7 +7079,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
 			(at 109.093 57.785 90)
 			(hide yes)
 			(show_name no)
@@ -7421,6 +7453,87 @@
 		)
 	)
 	(symbol
+		(lib_id "Device:C")
+		(at 181.61 128.27 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "e6ec65df-4af9-488b-bc90-cb8b1995f6ea")
+		(property "Reference" "C19"
+			(at 181.61 127 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Value" "100nF"
+			(at 181.61 129.54 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(property "Footprint" "Capacitor_THT:C_Disc_D4.7mm_W2.5mm_P5.00mm"
+			(at 182.5752 132.08 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 181.61 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Unpolarized capacitor"
+			(at 181.61 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "7398e9e1-63ce-42a3-ba2f-839710552a6d")
+		)
+		(pin "2"
+			(uuid "e888b3eb-6287-445f-9ce5-4f5f44ef5140")
+		)
+		(instances
+			(project "falcon"
+				(path "/58f1c182-af43-453d-acbf-8c638d15e2c3/8a270ea8-f3f7-4102-95bc-402af65a6e39"
+					(reference "C19")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "power:GND")
 		(at 173.99 72.39 0)
 		(unit 1)
@@ -7607,7 +7720,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
 			(at 95.377 47.625 90)
 			(hide yes)
 			(show_name no)
@@ -7764,7 +7877,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
 			(at 105.537 47.625 90)
 			(hide yes)
 			(show_name no)
@@ -8049,12 +8162,12 @@
 		)
 	)
 	(group ""
-		(uuid "a32380f2-c9da-4c19-83e8-2be53593ebfb")
-		(members "073660ba-b975-47d3-845f-f0bd1a7afaba" "1aed77a5-75fa-4681-8d61-e6e05509a37e"
-			"34021d13-4726-4160-b814-e54520ca3442" "3815ef38-ad01-4a17-8131-47eec2542067"
-			"3fbd8d6e-33b4-431e-a3d8-2edb95eec2f5" "4c94afbf-7629-4a6e-9be6-2626777b4743"
-			"55631ee1-640a-49bb-97ce-2239b86146b7" "5832051d-8827-4327-b561-6702f66b5ede"
-			"63077477-a3aa-4297-b6c1-2dce3ec0bf43" "8269f492-c361-4c39-b0db-9d3adb64a3ed"
+		(uuid "06b90006-f576-4601-b596-a75da209990e")
+		(members "073660ba-b975-47d3-845f-f0bd1a7afaba" "18c4daaa-c2d7-4c40-8048-f62ea9609188"
+			"1aed77a5-75fa-4681-8d61-e6e05509a37e" "34021d13-4726-4160-b814-e54520ca3442"
+			"3815ef38-ad01-4a17-8131-47eec2542067" "3fbd8d6e-33b4-431e-a3d8-2edb95eec2f5"
+			"4c94afbf-7629-4a6e-9be6-2626777b4743" "55631ee1-640a-49bb-97ce-2239b86146b7"
+			"5832051d-8827-4327-b561-6702f66b5ede" "63077477-a3aa-4297-b6c1-2dce3ec0bf43"
 			"8a9cf43e-aaec-4dcc-b76b-90f52a65cfc1" "8b19c41f-766d-457a-afa5-cafeb7b58bfb"
 			"92dfdd9b-79ae-4510-a746-10f74ff5dd0f"
 		)

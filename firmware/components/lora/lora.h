@@ -3,6 +3,10 @@
 
 #include "driver/uart.h" // IWYU pragma: keep
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef struct {
     int tx_pin;
     int rx_pin;
@@ -37,5 +41,9 @@ esp_err_t lora_set_power(lora_dev_t *dev, lora_power_t power);
 
 int lora_send_bytes(lora_dev_t *dev, uint8_t *bytes, size_t size);
 int lora_receive_bytes(lora_dev_t *dev, uint8_t *bytes, size_t size, TickType_t timeout);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

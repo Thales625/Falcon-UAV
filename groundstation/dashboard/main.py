@@ -25,6 +25,7 @@ if __name__ == "__main__":
             window.telemetry_link,
             window.store,
             {
+                "rssi": lambda val: f"RSSI: {val} dBm",
                 "ut": lambda val: f"Time: {val:.1f} s"
             },
             interval=STATUS_INTERVAL

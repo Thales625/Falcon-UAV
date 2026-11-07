@@ -16,59 +16,61 @@
 // lib
 #include "tmtc.hpp"
 #include "flight_logic.hpp"
+#include "crc.hpp"
 
 // components
+#include "lora.h"
 #include "bmp180.h"
 #include "mpu6050.h"
 #include "w25q64.h"
 
-// wi-fi
-#include "esp_wifi.h"
-#include "esp_event.h"
-#include "esp_netif.h"
-#include "nvs_flash.h"
-#include "lwip/sockets.h"
-
-#define WIFI_SSID "FlightComputer"
-#define WIFI_PASS "falcon123"
-#define WIFI_MAX_STA_CONN 1
-#define WIFI_UDP_PORT 8888
-
+// Flash
 #define SPI_MISO GPIO_NUM_12
 #define SPI_MOSI GPIO_NUM_10
 #define SPI_CLK GPIO_NUM_9
 #define W25Q_CS GPIO_NUM_11
 #define FLASH_SAMPLING 5
 
+// LoRA
+#define LORA_TX GPIO_NUM_18
+#define LORA_RX GPIO_NUM_17
+#define LORA_M0 GPIO_NUM_16
+#define LORA_M1 GPIO_NUM_15
+#define LORA_AUX GPIO_NUM_8
+#define LORA_UART UART_NUM_2
+#define LORA_BAUD_RATE 9600
+
+// I2C
 #define SDA_PIN GPIO_NUM_5
 #define SCL_PIN GPIO_NUM_4
 #define I2C_PORT I2C_NUM_0
 
+// GPIOs
+#define BOOT_PIN GPIO_NUM_0
+#define LED_PIN GPIO_NUM_48
 #define ESC_PIN GPIO_NUM_38
 #define SERVO_1_PIN GPIO_NUM_39
 #define SERVO_2_PIN GPIO_NUM_40
 #define SERVO_3_PIN GPIO_NUM_41
 
+// Servo
 #define SERVO_MIN_US 500
 #define SERVO_MAX_US 2500
 
+// PWM
 #define PWM_FREQ 50
 #define PWM_RES LEDC_TIMER_14_BIT
 #define PWM_MAX_DUTY ((1U << 14) - 1)
-
-#define BOOT_PIN GPIO_NUM_0
-#define LED_PIN GPIO_NUM_48
 
 enum class AbortCode : uint8_t {
     GPIO_INIT = 1,
     I2C_INIT,
     PWM_INIT,
-    WIFI_INIT,
     BMP180_INIT,
     MPU6050_INIT,
     W25QXX_INIT,
+    LORA_INIT,
     PWM_RUNTIME,
-    WIFI_RUNTIME
 };
 
 #define AVIONICS_ERROR_CHECK(x, code, reason) do { \
@@ -89,6 +91,7 @@ static QueueHandle_t telemetry_queue;
 static QueueHandle_t telecommand_queue;
 
 static led_strip_handle_t led_dev;
+static lora_dev_t lora_dev;
 static bmp180_dev_t bmp_dev;
 static mpu6050_dev_t mpu_dev;
 
@@ -202,15 +205,15 @@ static void avionics_task(void *arg) {
         }
 
         // JOB 2 - (apply commands) - 50 Hz
-        if (cicle_counter % 2 == 0) {
+        if (cicle_counter % 2 == 1) {
             servo_set_angle(90+static_cast<uint32_t>(30.0f*flight_logic.output_cmd[0]), LEDC_CHANNEL_2); // roll (right wing)
             servo_set_angle(90+static_cast<uint32_t>(30.0f*flight_logic.output_cmd[0]), LEDC_CHANNEL_3); // roll  (left wing)
-            servo_set_angle(90+static_cast<uint32_t>(40.0f*flight_logic.output_cmd[1]), LEDC_CHANNEL_1); // pitch
+            servo_set_angle(90-static_cast<uint32_t>(40.0f*flight_logic.output_cmd[1]), LEDC_CHANNEL_1); // pitch
             esc_set_pulse_us(1200+static_cast<uint32_t>(flight_logic.output_cmd[2]*800)); // throttle
         }
 
         // JOB 3 - (read telecommands) - 25 Hz
-        if (cicle_counter % 4 == 0) {
+        if (cicle_counter % 4 == 2) {
             // consume telecommand
             if (xQueueReceive(telecommand_queue, &tc_payload, 0) == pdTRUE) {
                 ESP_LOGI(TAG, "RECEIVE TC: %d | Param: %d", tc_payload.id, tc_payload.param);
@@ -241,10 +244,9 @@ static void avionics_task(void *arg) {
         }
 
         // JOB 4 - (logging + telemetry) - 10 Hz
-        if (cicle_counter % 10 == 0) {
-            // ESP_LOGI(TAG, "accel=(%.2f, %.2f, %.2f) | pressure=%d | temperature=%.2f", acceleration.x, acceleration.y, acceleration.z, pressure, temperature);
+        if (cicle_counter % 10 == 3) {
+            ESP_LOGI(TAG, "accel=(%.2f, %.2f, %.2f) | pressure=%d | temperature=%.2f", acceleration.x, acceleration.y, acceleration.z, pressure, temperature);
             // ESP_LOGI(TAG, "ut: %d, accel=(%.2f, %.2f, %.2f)", ut, acceleration.x, acceleration.y, acceleration.z);
-            // ESP_LOGI(TAG, "ut: %d, mag x: %.2f, mag y: %.2f, mag z: %.2f", ut, mag.x, mag.y, mag.z);
             // ESP_LOGI(TAG, "ut: %d | roll cmd: %.2f | pitch cmd: %.2f", flight_logic.measurement.ut, flight_logic.input_cmd[0], flight_logic.input_cmd[1]);
             // ESP_LOGI(TAG, "ut: %d | roll cmd: %.2f | roll out: %.2f", flight_logic.measurement.ut, flight_logic.input_cmd[0], flight_logic.output_cmd[0]);
 
@@ -258,101 +260,73 @@ static void avionics_task(void *arg) {
 
             xQueueOverwrite(telemetry_queue, &tm_payload);
         }
+
+        cicle_counter++;
+        if (cicle_counter >= 100) cicle_counter = 0;
     }
     vTaskDelete(NULL);
 }
 
-static void wifi_tx_task(void *arg) {
-    telemetry_packet_t tm_packet;
-    telemetry_payload_t tm_payload;
 
-    tm_packet.magic = TELEMETRY_MAGIC;
+static void lora_task(void *arg) {
+    // telemetry
+    telemetry_packet_t packet;
+    telemetry_payload_t payload;
+    packet.magic = TELEMETRY_MAGIC;
 
-    int sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-
-    if (sock < 0) {
-        ESP_LOGE(TAG, "socket creation failed");
-        vTaskDelete(NULL);
-        return;
-    }
-
-    // enable broadcast
-    int broadcast_enable = 1;
-    setsockopt(sock, SOL_SOCKET, SO_BROADCAST, &broadcast_enable, sizeof(broadcast_enable));
-
-    sockaddr_in broadcast_addr;
-    broadcast_addr.sin_family = AF_INET;
-    broadcast_addr.sin_port = htons(WIFI_UDP_PORT);
-    broadcast_addr.sin_addr.s_addr = inet_addr("192.168.4.255");
-
-    ESP_LOGI(TAG, "TX task started (broadcast mode)");
+    // telecommand
+    telecommand_payload_t telecommand;
+    uint32_t tc_magic = 0;
+    uint16_t tc_checksum = 0;
+    uint8_t tc_byte;
 
     while (1) {
-        if (xQueueReceive(telemetry_queue, &tm_payload, portMAX_DELAY) != pdTRUE) {
-            continue;
+        // receive telecommand
+        for (uint32_t tc_reads=0; tc_reads<32; tc_reads++) {
+            if (lora_receive_bytes(&lora_dev, &tc_byte, 1, 0) <= 0) {
+                break;
+            }
+
+            ESP_LOGI(TAG, "RECEIVE SOMETHING on TC");
+
+            tc_magic = (tc_magic >> 8) | ((uint32_t)tc_byte << 24); // little-endian
+            // tc_magic = (tc_magic << 8) | tc_byte;
+
+            if (tc_magic == TELECOMMAND_MAGIC) {
+                int payload_len = lora_receive_bytes(&lora_dev, (uint8_t *)&telecommand, sizeof(telecommand_payload_t), pdMS_TO_TICKS(100));
+                if (payload_len == sizeof(telecommand_payload_t)) {
+                    int checksum_len = lora_receive_bytes(&lora_dev, (uint8_t *)&tc_checksum, sizeof(tc_checksum), pdMS_TO_TICKS(50));
+                    if (checksum_len == sizeof(tc_checksum)) {
+                        if (tc_checksum == crc16((const uint8_t*)&telecommand, sizeof(telecommand_payload_t))) {
+                            if (xQueueSend(telecommand_queue, &telecommand, 0) != pdTRUE) {
+                                telecommand_payload_t discarded;
+                                xQueueReceive(telecommand_queue, &discarded, 0);
+                                xQueueSend(telecommand_queue, &telecommand, 0);
+                                ESP_LOGW(TAG, "discard old tc sample: telecommand queue is full!");
+                            }
+                        }
+                    }
+                }
+
+                tc_magic = 0;
+                break;
+            }
         }
 
-        tm_packet.payload = tm_payload;
+        // transmit telemetry
+        if (xQueueReceive(telemetry_queue, &payload, 0) == pdTRUE) {
+            packet.payload = payload;
+            packet.checksum = crc16((const uint8_t*)&payload, sizeof(telemetry_payload_t));
 
-        int ret = sendto(sock, &tm_packet, sizeof(tm_packet), 0, (struct sockaddr *)&broadcast_addr, sizeof(broadcast_addr));
-
-        if (ret < 0) {
-            ESP_LOGW(TAG, "sendto failed errno=%d", errno);
+            if (lora_send_bytes(&lora_dev, (uint8_t *)&packet, sizeof(packet)) == -1) {
+                ESP_LOGE(TAG, "LORA send failed");
+            }
         }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
-}
 
-static void wifi_rx_task(void *arg) {
-    telecommand_packet_t tc_packet;
-
-    sockaddr_in bind_addr;
-    bind_addr.sin_family = AF_INET;
-    bind_addr.sin_port = htons(WIFI_UDP_PORT);
-    bind_addr.sin_addr.s_addr = htons(INADDR_ANY);
-
-    int sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_IP);
-    if (sock < 0) {
-        ESP_LOGE(TAG, "socket creation failed");
-        vTaskDelete(NULL);
-        return;
-    }
-
-    if (bind(sock, (struct sockaddr *)&bind_addr, sizeof(bind_addr)) < 0) {
-        ESP_LOGE(TAG, "bind failed");
-        close(sock);
-        vTaskDelete(NULL);
-        return;
-    }
-
-    ESP_LOGI(TAG, "RX listening on UDP port: %d", WIFI_UDP_PORT);
-
-    sockaddr_storage source_addr;
-    socklen_t source_len;
-
-    while (1) {
-        source_len = sizeof(source_addr);
-
-        int len = recvfrom(sock, &tc_packet, sizeof(tc_packet), 0, (struct sockaddr *)&source_addr, &source_len);
-
-        if (len < 0) {
-            ESP_LOGE(TAG, "recvfrom failed: errno=%d", errno);
-            continue;
-        }
-
-        if (len != sizeof(tc_packet)) {
-            ESP_LOGW(TAG, "invalid telecommand size");
-            continue;
-        }
-
-        if (tc_packet.magic != TELECOMMAND_MAGIC) {
-            ESP_LOGW(TAG, "invalid telecommand magic");
-            continue;
-        }
-
-        if (xQueueSend(telecommand_queue, &tc_packet.payload, 0) != pdTRUE) {
-            ESP_LOGW(TAG, "telecommand queue full");
-        }
-    }
+    vTaskDelete(NULL);
 }
 
 extern "C" void app_main(void) {
@@ -392,44 +366,6 @@ extern "C" void app_main(void) {
         rmt_config.flags.with_dma = false;
 
         led_strip_new_rmt_device(&strip_config, &rmt_config, &led_dev);
-    }
-
-    // NVS initialization (required for wi-fi)
-    {
-        esp_err_t ret = nvs_flash_init();
-        if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-            AVIONICS_ERROR_CHECK(nvs_flash_erase(), AbortCode::WIFI_INIT, "NVS erase error");
-            ret = nvs_flash_init();
-        }
-
-        AVIONICS_ERROR_CHECK(ret, AbortCode::WIFI_INIT, "WIFI SETUP");
-
-        AVIONICS_ERROR_CHECK(esp_netif_init(), AbortCode::WIFI_INIT, "...");
-        AVIONICS_ERROR_CHECK(esp_event_loop_create_default(), AbortCode::WIFI_INIT, "...");
-        esp_netif_create_default_wifi_ap();
-
-        wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
-        AVIONICS_ERROR_CHECK(esp_wifi_init(&cfg), AbortCode::WIFI_INIT, "...");
-
-        wifi_config_t wifi_config;
-        strlcpy((char *)wifi_config.ap.ssid, WIFI_SSID, sizeof(wifi_config.ap.ssid));
-        strlcpy((char *)wifi_config.ap.password, WIFI_PASS, sizeof(wifi_config.ap.password));
-        wifi_config.ap.ssid_len = strlen(WIFI_SSID);
-        wifi_config.ap.channel = 2;
-        wifi_config.ap.max_connection = WIFI_MAX_STA_CONN;
-        wifi_config.ap.authmode = WIFI_AUTH_WPA_WPA2_PSK;
-        if (strlen(WIFI_PASS) == 0) {
-            wifi_config.ap.authmode = WIFI_AUTH_OPEN;
-        }
-
-
-        AVIONICS_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP), AbortCode::WIFI_INIT, "...");
-        AVIONICS_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &wifi_config), AbortCode::WIFI_INIT, "...");
-        AVIONICS_ERROR_CHECK(esp_wifi_start(), AbortCode::WIFI_INIT, "...");
-
-        esp_wifi_set_max_tx_power(48); // 12 dBm
-
-        ESP_LOGI(TAG, "Wi-Fi AP initialized. SSID:%s password:%s IP: 192.168.4.1", WIFI_SSID, WIFI_PASS);
     }
 
     // PWM configuration
@@ -557,9 +493,39 @@ extern "C" void app_main(void) {
         ESP_LOGI(TAG, "W25Q64 initialized");
     }
 
+    // LoRa initialization
+    {
+        lora_dev.tx_pin = LORA_RX;
+        lora_dev.rx_pin = LORA_TX;
+        lora_dev.m0_pin = LORA_M0;
+        lora_dev.m1_pin = LORA_M1;
+        lora_dev.aux_pin = LORA_AUX;
+        lora_dev.uart_num = LORA_UART;
+        lora_dev.baud_rate = LORA_BAUD_RATE;
+        AVIONICS_ERROR_CHECK(
+            lora_init(&lora_dev),
+            AbortCode::LORA_INIT,
+            "LoRa failed to init"
+        );
+        // lora_set_power(&lora_dev, LORA_POWER_22_DBM);
+        // lora_set_power(&lora_dev, LORA_POWER_17_DBM);
+        lora_set_power(&lora_dev, LORA_POWER_13_DBM);
+        lora_set_rssi(&lora_dev, false);
+        lora_set_address(&lora_dev, TMTC_ADDRESS);
+        lora_set_channel(&lora_dev, TMTC_CHANNEL);
+        lora_set_air_data_rate(&lora_dev, TMTC_AIR_DATA_RATE);
+
+        AVIONICS_ERROR_CHECK(
+            uart_flush(lora_dev.uart_num),
+            AbortCode::LORA_INIT,
+            "LoRa UART failed to flush"
+        );
+        ESP_LOGI(TAG, "LoRa initialized");
+    }
+
+
     // create task
     xTaskCreatePinnedToCore(avionics_task, "avionics", 4096, NULL, 10, NULL, 1); // APP_CPU
 
-    xTaskCreatePinnedToCore(wifi_rx_task, "wifi_rx", 2048, NULL, 9, NULL, 0); // PRO_CPU
-    xTaskCreatePinnedToCore(wifi_tx_task, "wifi_tx", 4096, NULL, 8, NULL, 0); // PRO_CPU
+    xTaskCreatePinnedToCore(lora_task, "lora", 4096, NULL, 8, NULL, 0); // PRO_CPU
 }

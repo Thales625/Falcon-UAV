@@ -13,6 +13,7 @@ class JoystickWidget(QWidget):
         super().__init__(parent)
 
         self.joy_comm = Joystick() # DEBUG
+        # self.joy_comm.connect()
 
         self.setMinimumSize(180, 180)
 
@@ -71,8 +72,10 @@ class JoystickWidget(QWidget):
         self.update()
 
     def tick(self):
-        pos = self.joy_comm.request_package()
-        pos[1] = -pos[1]
-        self.stick_pos = QPointF(pos[0]*self.base_radius, pos[1]*self.base_radius)
-        self.moved.emit(pos[0], pos[1])
-        self.update()
+        if self.joy_comm.enabled:
+            pos = self.joy_comm.request_package()
+            if pos is not None and len(pos) == 2:
+                pos[1] = -pos[1]
+                self.stick_pos = QPointF(pos[0]*self.base_radius, pos[1]*self.base_radius)
+                # self.moved.emit(pos[0], pos[1])
+                self.update()

@@ -1,4 +1,4 @@
-#include "crc.h"
+#include "crc.hpp"
 
 uint16_t crc16(const uint8_t *data, size_t length) {
     uint16_t crc = 0xFFFF;

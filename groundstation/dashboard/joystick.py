@@ -2,13 +2,19 @@ from serial import Serial
 import struct
 
 class Joystick:
-    def __init__(self, port="/dev/ttyUSB0", baud_rate=9600):
-        self.enabled = True
+    def __init__(self):
+        self.enabled = False
+        self.serial_port = None
+
+    def connect(self, port="/dev/ttyUSB0", baud_rate=9600) -> bool:
         try:
             self.serial_port = Serial(port, baud_rate, timeout=0.5)
+            self.enabled = True
+            return True
         except Exception as err:
             print("Joystick ERR:", err)
             self.enabled = False
+            return False
 
     def serial_write_to_esp(self, value):
         if not self.enabled: return

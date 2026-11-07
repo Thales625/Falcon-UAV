@@ -93,10 +93,11 @@ def parse_telecommand_header(filepath):
 
     magic_format = fmt[fields.index("magic") + 1]
     magic_bytes = struct.pack("<"+magic_format, magic_val)
+    magic_size = struct.calcsize(magic_format)
 
     tc_enum = _get_enum(header.enums, "TelecommandID")
 
-    return magic_bytes, fmt, fields, tc_enum
+    return magic_size, magic_bytes, fmt, fields, tc_enum
 
 def parse_telemetry_header(filepath):
     header = CppHeaderParser.CppHeader(filepath)
@@ -144,8 +145,9 @@ def parse_telemetry_header(filepath):
 
     magic_format = fmt[fields.index("magic") + 1]
     magic_bytes = struct.pack("<"+magic_format, magic_val)
+    magic_size = struct.calcsize(magic_format)
 
-    return magic_bytes, fmt, fields
+    return magic_size, magic_bytes, fmt, fields
 
 
 if __name__ == "__main__":

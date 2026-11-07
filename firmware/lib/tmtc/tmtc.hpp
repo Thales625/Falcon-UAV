@@ -30,6 +30,7 @@ struct __attribute__((packed)) telecommand_payload_t {
 struct __attribute__((packed)) telecommand_packet_t {
     uint32_t magic;
     telecommand_payload_t payload;
+    uint16_t checksum;
 };
 
 
@@ -51,4 +52,5 @@ struct __attribute__((packed)) telemetry_payload_t {
 struct __attribute__((packed)) telemetry_packet_t {
     uint32_t magic;
     telemetry_payload_t payload;
+    uint16_t checksum;
 };

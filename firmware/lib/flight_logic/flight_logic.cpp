@@ -102,6 +102,6 @@ void FlightLogic::update() {
         this->output_cmd[1] = clamp(damper(this->output_cmd[1], this->input_cmd[1], dt));
         this->output_cmd[2] = clamp(damper(this->output_cmd[2], this->input_cmd[2], dt));
 
-        LOG("ut: %d | dt: %.3f | pitch cmd: %.2f | pitch out: %.2f", this->measurement.ut, dt, this->input_cmd[1], this->output_cmd[1]);
+        // LOG("ut: %d | dt: %.3f | pitch cmd: %.2f | pitch out: %.2f", this->measurement.ut, dt, this->input_cmd[1], this->output_cmd[1]);
     }
 }

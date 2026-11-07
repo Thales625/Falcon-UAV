@@ -1,1 +1,6 @@
 electronics/.history/
+
+firmware/build/
+firmware/*.old
+
+__pycache__/

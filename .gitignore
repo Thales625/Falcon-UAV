@@ -1,6 +1,9 @@
 electronics/.history/
 
-firmware/build/
-firmware/*.old
+groundstation/dashboard/assets/maps/
 
-__pycache__/
+**/build/
+**/*.old
+**/.cache/
+
+**/__pycache__/

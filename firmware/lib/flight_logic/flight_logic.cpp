@@ -24,9 +24,9 @@ void sim_log_internal(const char *fmt, ...) {
 }
 #endif
 
-float clamp(float value) {
-    if (value > 1.0f) return 1.0f;
-    if (value < -1.0f) return -1.0f;
+float clamp(float value, float min=-1.0f, float max=1.0f) {
+    if (value > max) return max;
+    if (value < min) return min;
     return value;
 }
 
@@ -46,11 +46,7 @@ float damper(float current, float target, float dt) {
 }
 
 // CTOR
-FlightLogic::FlightLogic() : phase(FlightPhase::STANDBY) {
-    this->trigger_shutdown = false;
-
-    this->armed = false;
-}
+FlightLogic::FlightLogic() : phase(FlightPhase::PRE_FLIGHT), armed(false), output_cmd(0.0f, 0.0f, 0.0f)  {}
 
 void FlightLogic::update() {
     static float pressure_0 = 1010.0f;
@@ -58,50 +54,47 @@ void FlightLogic::update() {
     float dt = static_cast<float>(this->measurement.ut - last_ut) / 1000.0f;
     last_ut = this->measurement.ut;
 
-    // update initial pressure
-    if (this->phase < FlightPhase::PRE_FLIGHT) {
-        pressure_0 = (0.05f*this->measurement.pressure) + (0.95f*pressure_0);
-        // LOG("Pressure 0: %f", pressure_0);
-    }
-
     // update altitude (QFE)
     this->altitude_baro = 44330.f*(1.f - powf(this->measurement.pressure/pressure_0, .1903f));
 
-    // set phase to standby if not armed
-    if (!this->armed) {
-        this->phase = FlightPhase::STANDBY;
-    }
-
     // state machine
     switch (this->phase) {
-        case FlightPhase::STANDBY:
-            break;
-
         case FlightPhase::PRE_FLIGHT:
+            // update initial pressure
+            pressure_0 = (0.05f*this->measurement.pressure) + (0.95f*pressure_0);
+
+            if (this->armed) this->phase = FlightPhase::FLIGHT; // ARM
             break;
 
-        case FlightPhase::ASCENT:
-            break;
+        case FlightPhase::FLIGHT:
+            // fly-by-wire stabilisation
+            // this->input_cmd[0] = (this->target_ang_vel[0] - this->measurement.angular_velocity[0])*0.02f;
+            // this->input_cmd[1] = (this->target_ang_vel[1] - this->measurement.angular_velocity[1])*0.02f;
 
-        case FlightPhase::DESCENT:
+            this->input_cmd[0] = this->target_ang_vel[0]/180.0f;
+            this->input_cmd[1] = this->target_ang_vel[1]/180.0f;
+
+            // control actuators
+            if (dt > 0.0f) {
+                this->output_cmd[0] = clamp(damper(this->output_cmd[0], this->input_cmd[0], dt));
+                this->output_cmd[1] = clamp(damper(this->output_cmd[1], this->input_cmd[1], dt));
+                this->output_cmd[2] = clamp(damper(this->output_cmd[2], this->input_cmd[2], dt), 0.0f);
+            }
+
+            if (!this->armed) this->phase = FlightPhase::SHUTDOWN; // DISARM
             break;
 
         case FlightPhase::SHUTDOWN:
-            this->trigger_shutdown = true;
+            if (this->armed) { // ARM
+                this->phase = FlightPhase::PRE_FLIGHT;
+                this->armed = false;
+            }
             break;
     }
 
-    // fly-by-wire stabilisation
-    this->input_cmd[0] = (this->target_ang_vel[0] - this->measurement.angular_velocity[0])/180.0f;
-    this->input_cmd[1] = (this->target_ang_vel[1] - this->measurement.angular_velocity[1])/180.0f;
-
-    // control servo
-    if (dt > 0.0f) {
-        // QUESTION: CLAMP INPUT or RESULT?
-        this->output_cmd[0] = clamp(damper(this->output_cmd[0], this->input_cmd[0], dt));
-        this->output_cmd[1] = clamp(damper(this->output_cmd[1], this->input_cmd[1], dt));
-        this->output_cmd[2] = clamp(damper(this->output_cmd[2], this->input_cmd[2], dt));
-
-        // LOG("ut: %d | dt: %.3f | pitch cmd: %.2f | pitch out: %.2f", this->measurement.ut, dt, this->input_cmd[1], this->output_cmd[1]);
+    if (!this->armed) {
+        this->output_cmd[0] = 0.0f;
+        this->output_cmd[1] = 0.0f;
+        this->output_cmd[2] = 0.0f;
     }
 }

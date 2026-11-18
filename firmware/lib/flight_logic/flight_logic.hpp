@@ -21,10 +21,8 @@ typedef signed char int8_t;
 #endif
 
 enum FlightPhase : uint8_t {
-    STANDBY,
     PRE_FLIGHT,
-    ASCENT,
-    DESCENT,
+    FLIGHT,
     SHUTDOWN
 };
 
@@ -53,7 +51,6 @@ private:
 
     FlightState state;
 
-    bool trigger_shutdown;
     bool armed;
 public:
     // ctor
@@ -69,7 +66,11 @@ public:
     // methods
     void update();
 
+    // setters
+    inline void arm()    { this->armed = true; }
+    inline void disarm() { this->armed = false; }
+
     // getters
-    bool isArmed() const { return armed; }
-    bool getTriggerShutdown() const { return trigger_shutdown; }
+    inline bool is_armed() const { return this->armed; }
+    inline FlightPhase get_phase() const { return this->phase; }
 };

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstdint> // IWYU pragma: keep
+#include <cstdint>  // IWYU pragma: keep
 
 inline constexpr float FIXED_POINT_SCALE = 10000.0f;
 
@@ -9,7 +9,7 @@ inline constexpr uint32_t TELECOMMAND_MAGIC = 0x54434D44; // "TCMD"
 
 // FOR LORA
 #include "lora.h"
-inline constexpr auto TMTC_AIR_DATA_RATE = LORA_AIR_DATA_RATE_2400;
+inline constexpr auto TMTC_AIR_DATA_RATE = LORA_AIR_DATA_RATE_62500;
 inline constexpr uint16_t TMTC_ADDRESS = 0x5554;
 inline constexpr uint8_t TMTC_CHANNEL = 65;
 
@@ -17,8 +17,7 @@ inline constexpr uint8_t TMTC_CHANNEL = 65;
 enum TelecommandID : uint8_t {
     DISARM,
     ARM,
-    SET_ROLL_CMD,
-    SET_PITCH_CMD,
+    SET_TARGET_ANG_VEL,
     SET_TARGET_THROTTLE,
 };
 
@@ -39,13 +38,14 @@ struct __attribute__((packed)) telecommand_packet_t {
 // downlink
 struct __attribute__((packed)) telemetry_payload_t {
     uint32_t ut;
-    float pressure;
-    float temperature;
+    uint8_t phase;
+    float battery_voltage;
+    float altitude;
 
-    // kalman
-    float position[3];
-    float velocity[3];
-    float orientation[3];
+    // navigation
+    // float position[3];
+    // float velocity[3];
+    // float orientation[3];
     float angular_velocity[3];
 };
 

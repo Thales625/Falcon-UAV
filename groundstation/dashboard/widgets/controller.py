@@ -1,25 +1,52 @@
 from PyQt6.QtWidgets import QVBoxLayout, QHBoxLayout, QPushButton
 from PyQt6.QtCore import Qt
+import struct
 
 from logger import Logger
+from telemetry_link import TelemetryLink
 
 from .base.widget import Widget
 
 from .joystick import JoystickWidget
 from .thrust_lever import ThrustLeverWidget
 
+def encode_attitude_commands(roll: float, pitch: float) -> bytes:
+    SCALE = 1 << 15
+
+    def encode_axis(value: float) -> int:
+        value = max(-32767 / SCALE, min(32767 / SCALE, value))
+
+        sign = 1 if value < 0 else 0
+        magnitude = round(abs(value) * SCALE)
+
+        return (sign << 15) | magnitude
+
+    roll_encoded = encode_axis(roll)
+    pitch_encoded = encode_axis(pitch)
+
+    packed = (roll_encoded << 16) | pitch_encoded
+
+    return struct.pack("<I", packed)
+
 class ControllerWidget(Widget):
-    def __init__(self, title, telemetry_link, **kwargs):
+    def __init__(self, title, telemetry_link:TelemetryLink, **kwargs):
         super().__init__(title, **kwargs)
 
         self.link = telemetry_link
+        self.link.add_tc_callback(lambda: {
+            "id": self.link.TC_ENUM["SET_TARGET_ANG_VEL"],
+            "param": encode_attitude_commands(roll=-self.roll_cmd, pitch=self.pitch_cmd)
+        }, 0, "joystick", 7)
+
+        self.link.add_tc_callback(lambda: {
+            "id": self.link.TC_ENUM["SET_TARGET_THROTTLE"],
+            "param": self.throttle_cmd
+        }, 1/2, "throttle", 8)
 
         # states
-        self.pitch_cmd, self.roll_cmd = 0., 0.
-        self.thrust = 0.
-
-        self.ang_vel_dirty = False
-        self.thrust_dirty = False
+        self.roll_cmd, self.pitch_cmd = 0., 0.
+        self.throttle_cmd = 0.
+        self.throttle_dirty = False
 
         # layout
         layout = QVBoxLayout()
@@ -59,7 +86,7 @@ class ControllerWidget(Widget):
         self.thrust_lever = ThrustLeverWidget()
 
         self.joystick.moved.connect(self.on_ang_vel_stick)
-        self.thrust_lever.thrust.connect(self.on_thrust_stick)
+        self.thrust_lever.thrust.connect(self.on_throttle_lever)
 
         sticks.addWidget(self.joystick)
         sticks.addStretch()
@@ -73,31 +100,19 @@ class ControllerWidget(Widget):
 
     def set_arm(self, state):
         if state: # arm
-            self.link.transmit(id=self.link.TC_ENUM["ARM"], param=self.link.TC_MAGIC_BYTES)
-            Logger.info("ARM send")
+            self.link.transmit(id=self.link.TC_ENUM["ARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
         else: # disarm
-            self.link.transmit(id=self.link.TC_ENUM["DISARM"], param=self.link.TC_MAGIC_BYTES)
-            Logger.info("DISARM send")
+            self.link.transmit(id=self.link.TC_ENUM["DISARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
 
         self.arm_button.setText("ARMED" if state else "DISARMED")
 
     def on_ang_vel_stick(self, x, y):
         self.roll_cmd = float(x)
         self.pitch_cmd = float(y)
-        self.ang_vel_dirty = True
 
-    def on_thrust_stick(self, thrust):
-        self.thrust = float(thrust)
-        self.thrust_dirty = True
+    def on_throttle_lever(self, throttle):
+        self.throttle_cmd = float(throttle)
+        self.throttle_dirty = True
 
     def tick(self):
-        if self.thrust_dirty:
-            self.link.transmit(id=self.link.TC_ENUM["SET_TARGET_THROTTLE"], param=self.thrust)
-            self.thrust_dirty = False
-
-        if self.ang_vel_dirty:
-            self.link.transmit(id=self.link.TC_ENUM["SET_PITCH_CMD"], param=self.pitch_cmd)
-            self.link.transmit(id=self.link.TC_ENUM["SET_ROLL_CMD"], param=self.roll_cmd)
-            self.ang_vel_dirty = False
-
         self.joystick.tick()

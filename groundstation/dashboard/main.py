@@ -1,8 +1,10 @@
 if __name__ == "__main__":
     import sys
+    from pathlib import Path
 
     from PyQt6.QtCore import Qt
     from main_window import MainWindow, init
+    from parser import parse_flight_phases
 
     from widgets.graph import GraphWidget
     from widgets.status import StatusWidget
@@ -11,12 +13,18 @@ if __name__ == "__main__":
     from widgets.controller_debugger import ControllerDebuggerWidget
 
     STATUS_INTERVAL     = 200e-3
-    CONTROLLER_INTERVAL = 100e-3
+    CONTROLLER_INTERVAL = 200e-3
     GRAPH_INTERVAL      = 400e-3
 
     app = init()
 
     window = MainWindow("Falcon UAV - GroundStation")
+
+    # get flight phase enum
+    base_dir = Path(__file__).resolve().parent
+    header_path = (base_dir / "../../firmware/lib/flight_logic/flight_logic.hpp").resolve()
+    flight_phase_enum = parse_flight_phases(header_path)
+    phase_by_value = {v: k.replace("_", " ").lower().capitalize() for k, v in flight_phase_enum.items()}
 
     # LEFT PANEL
     status_widget = window.register_widget(
@@ -26,7 +34,10 @@ if __name__ == "__main__":
             window.store,
             {
                 "rssi": lambda val: f"RSSI: {val} dBm",
-                "ut": lambda val: f"Time: {val:.1f} s"
+                "ut": lambda val: f"Time: {val:.1f} s",
+                "phase": lambda val: f"Phase: {phase_by_value[val]}",
+                "altitude": lambda val: f"Altitude: {val:.2f} m",
+                "battery_voltage": lambda val: f"Battery: {val:.2f} V"
             },
             interval=STATUS_INTERVAL
         )
@@ -37,7 +48,7 @@ if __name__ == "__main__":
         GraphWidget(
             "Position",
             window.store,
-            "ut", ["position[0]", "position[1]", "position[2]"],
+            "ut", "altitude",
             min_y=-10, max_y=10,
             interval=GRAPH_INTERVAL
         )

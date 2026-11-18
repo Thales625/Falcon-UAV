@@ -16,8 +16,8 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         # --- telemetry link ---
-        self.telemetry_queue = queue.Queue()
-        self.telecommand_queue = queue.Queue()
+        self.telemetry_queue = queue.Queue(maxsize=10)
+        self.telecommand_queue = queue.PriorityQueue(maxsize=5)
 
         self.telemetry_link = TelemetryLink(self.telemetry_queue, self.telecommand_queue)
 

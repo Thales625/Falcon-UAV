@@ -13,7 +13,7 @@ if __name__ == "__main__":
     from widgets.controller_debugger import ControllerDebuggerWidget
 
     STATUS_INTERVAL     = 200e-3
-    CONTROLLER_INTERVAL = 200e-3
+    CONTROLLER_INTERVAL = 100e-3
     GRAPH_INTERVAL      = 400e-3
 
     app = init()
@@ -26,88 +26,74 @@ if __name__ == "__main__":
     flight_phase_enum = parse_flight_phases(header_path)
     phase_by_value = {v: k.replace("_", " ").lower().capitalize() for k, v in flight_phase_enum.items()}
 
-    # LEFT PANEL
-    status_widget = window.register_widget(
-        StatusWidget(
-            "Flight status",
-            window.telemetry_link,
-            window.store,
-            {
-                "rssi": lambda val: f"RSSI: {val} dBm",
-                "ut": lambda val: f"Time: {val:.1f} s",
-                "phase": lambda val: f"Phase: {phase_by_value[val]}",
-                "altitude": lambda val: f"Altitude: {val:.2f} m",
-                "battery_voltage": lambda val: f"Battery: {val:.2f} V"
-            },
-            interval=STATUS_INTERVAL
-        )
-    )
+    # create panels
+    widgets = [
+        # left col
+        ([
+            StatusWidget(
+                "Flight status",
+                window.telemetry_link,
+                window.store,
+                {
+                    "rssi": lambda val: f"RSSI: {val} dBm",
+                    "ut": lambda val: f"Time: {val:.1f} s",
+                    "phase": lambda val: f"Phase: {phase_by_value[val]}",
+                    "battery_voltage": lambda val: f"Battery: {val:.2f} V"
+                },
+                interval=STATUS_INTERVAL
+            )
+        ], 100),
 
-    # CENTRAL PANEL
-    accel_widget = window.register_widget(
-        GraphWidget(
-            "Position",
-            window.store,
-            "ut", "altitude",
-            min_y=-10, max_y=10,
-            interval=GRAPH_INTERVAL
-        )
-    )
-    gyro_widget = window.register_widget(
-        GraphWidget(
-            "Angular Velocity",
-            window.store,
-            "ut", ["angular_velocity[0]", "angular_velocity[1]", "angular_velocity[2]"],
-            min_y=-10, max_y=10,
-            interval=GRAPH_INTERVAL
-        )
-    )
+        # middle col
+        ([
+            GraphWidget(
+                "Battery",
+                window.store,
+                "ut", "battery_voltage",
+                min_y=0, max_y=15,
+                interval=GRAPH_INTERVAL
+            )
+        ], 600),
 
-    # RIGHT PANEL
-    navball_widget = window.register_widget(
-        NavballWidget(
-            "Navball",
-            window.store,
-            "orientation[0]", "orientation[1]", "orientation[2]",
-            interval=STATUS_INTERVAL
-        )
-    )
-    controller_widget = window.register_widget(
-        ControllerWidget(
-            "Controller",
-            window.telemetry_link,
-            interval=CONTROLLER_INTERVAL
-        )
-    )
-    controller_debugger_widget = window.register_widget(
-        ControllerDebuggerWidget(
-            "Controller Debugger",
-            window.telemetry_link,
-        )
-    )
+        # right col
+        ([
+            # NavballWidget(
+            #     "Navball",
+            #     window.store,
+            #     "orientation[0]", "orientation[1]", "orientation[2]",
+            #     interval=STATUS_INTERVAL
+            # ),
+            ControllerWidget(
+                "Controller",
+                window.telemetry_link,
+                interval=CONTROLLER_INTERVAL
+            ),
+            ControllerDebuggerWidget(
+                "Controller Debugger",
+                window.telemetry_link,
+            )
+        ], 400)
+    ]
 
-    # create docks
-    dock_status = window.add_dock(status_widget)
+    # register and create docks
+    for col in widgets:
+        for widget in col[0]:
+            window.register_widget(widget)
+            widget.dock = window.add_dock(widget)
 
-    dock_navball = window.add_dock(navball_widget)
-    dock_controller = window.add_dock(controller_widget)
-    dock_controller_debugger = window.add_dock(controller_debugger_widget)
+    # organize docks horizontal
+    for j in range(len(widgets)-1):
+        first_widget = widgets[j][0][0]
+        window.splitDockWidget(first_widget.dock, widgets[j+1][0][0].dock, Qt.Orientation.Horizontal)
 
-    dock_accel = window.add_dock(accel_widget)
-    dock_gyro = window.add_dock(gyro_widget)
-
-    # organize docks
-    window.splitDockWidget(dock_status, dock_accel, Qt.Orientation.Horizontal)
-    window.splitDockWidget(dock_accel, dock_navball, Qt.Orientation.Horizontal)
-
-    window.splitDockWidget(dock_accel, dock_gyro, Qt.Orientation.Vertical)
-
-    window.splitDockWidget(dock_navball, dock_controller, Qt.Orientation.Vertical)
-    window.splitDockWidget(dock_controller, dock_controller_debugger, Qt.Orientation.Vertical)
+    # organize docks vertical
+    for col in widgets:
+        for i in range(len(col[0])-1):
+            window.splitDockWidget(col[0][i].dock, col[0][i+1].dock, Qt.Orientation.Vertical)
 
     window.resizeDocks(
-        [dock_status, dock_accel, dock_controller],
-        [100, 600, 400],
+        [col[0][0].dock for col in widgets],
+        [col[1] for col in widgets],
         Qt.Orientation.Horizontal
     )
 

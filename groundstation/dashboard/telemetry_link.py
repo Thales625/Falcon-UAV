@@ -7,6 +7,7 @@ from time import sleep, monotonic
 from pathlib import Path
 
 from logger import Logger
+from esp_serial import ESPSerialPort
 
 from parser import parse_telemetry_header, parse_telecommand_header, get_variable
 
@@ -18,10 +19,14 @@ class TelemetryLink:
         self.tc_sequence = 0
         self.tc_callbacks = []
 
-        self.is_running = False
-        self.serial_port = serial.Serial()
-        self.serial_port.timeout = 0
         self.thread: threading.Thread | None = None
+
+        # ESP Serial connection
+        def connect_callback(sucess:bool):
+            if sucess:
+                self.thread = threading.Thread(target=self.tmtc_task, daemon=True)
+                self.thread.start()
+        self.esp_serial = ESPSerialPort(baudrate=115200, connect_callback=connect_callback)
 
         self.wdt_last_packet = monotonic()
         self.WDT_TIMEOUT = 1.0
@@ -65,59 +70,14 @@ class TelemetryLink:
                     crc = (crc << 1) & 0xFFFF
         return crc
 
-    @staticmethod
-    def get_available_ports():
-        return [port.device for port in serial.tools.list_ports.comports() if port.vid is not None]
-
-    def connect(self, port, baudrate=115200):
-        try:
-            self.serial_port.port = port
-            self.serial_port.baudrate = baudrate
-
-            self.serial_port.dtr = False
-            self.serial_port.rts = False
-
-            self.serial_port.open()
-
-            # fix linux bug
-            self.serial_port.baudrate = 9600
-            sleep(0.05)
-            self.serial_port.baudrate = baudrate
-
-            # reset esp
-            self.serial_port.dtr = False
-            self.serial_port.rts = True
-            sleep(0.1)
-            self.serial_port.dtr = False
-            self.serial_port.rts = False
-
-            # wait for boot
-            sleep(0.4)
-
-            # flush buffer
-            self.serial_port.reset_input_buffer()
-            self.serial_port.reset_output_buffer()
-
-            self.is_running = True
-            self.thread = threading.Thread(target=self.tmtc_task, daemon=True)
-            self.thread.start()
-
-            return True, "Connected"
-        except Exception as e:
-            self.disconnect()
-            return False, f"Failed to connect: {e}"
+    def connect(self, port:str):
+        return self.esp_serial.connect(port)
 
     def disconnect(self):
-        self.is_running = False
-
-        if self.thread and self.thread.is_alive():
-            self.thread.join(timeout=1.0)
-
-        if self.serial_port and self.serial_port.is_open:
-            self.serial_port.close()
+        self.esp_serial.disconnect()
 
     def transmit(self, id, param, priority=5):
-        if not self.is_running: return False
+        if not self.esp_serial.connected: return False
 
         packet = {
             "id": id,
@@ -152,12 +112,12 @@ class TelemetryLink:
 
         window_start_time = 0.0
         window_end_time = 0.0
-        GUARD_TIME = 0.1
+        GUARD_TIME = 0.15
 
         next_tc_time = None # time to transmit next TC
         TC_INTERVAL = 0.04
 
-        while self.is_running and self.serial_port.is_open:
+        while self.esp_serial.connected:
             now = monotonic()
             transmit_window_pending = True
 
@@ -174,8 +134,8 @@ class TelemetryLink:
 
             try:
                 # TELEMETRY
-                available = self.serial_port.in_waiting
-                if available: rx_buffer.extend(self.serial_port.read(available))
+                available = self.esp_serial.in_waiting
+                if available: rx_buffer.extend(self.esp_serial.read(available))
                 while True:
                     magic_index = rx_buffer.find(self.TM_MAGIC_BYTES)
 
@@ -301,7 +261,7 @@ class TelemetryLink:
                             packet = struct.pack(self.TC_PACKET_FORMAT, *values)
 
                             # transmit
-                            self.serial_port.write(packet)
+                            self.esp_serial.write(packet)
 
                             # update next TC transmit time
                             next_tc_time = now + TC_INTERVAL
@@ -315,6 +275,4 @@ class TelemetryLink:
 
             sleep(0.005)
 
-        self.is_running = False
-        if self.serial_port and self.serial_port.is_open:
-            self.serial_port.close()
+        self.esp_serial.disconnect()

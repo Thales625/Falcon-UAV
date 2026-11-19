@@ -18,7 +18,6 @@ class MainWindow(QMainWindow):
         # --- telemetry link ---
         self.telemetry_queue = queue.Queue(maxsize=10)
         self.telecommand_queue = queue.PriorityQueue(maxsize=5)
-
         self.telemetry_link = TelemetryLink(self.telemetry_queue, self.telecommand_queue)
 
         # --- storage ---
@@ -33,7 +32,7 @@ class MainWindow(QMainWindow):
         self.timer.start(50)
 
         # --- toolbar ---
-        self.conn_toolbar = ConnToolbar(self.store, self.telemetry_link)
+        self.conn_toolbar = ConnToolbar(self.telemetry_link.esp_serial, lambda: self.store.clear())
         self.addToolBar(self.conn_toolbar)
 
         # --- window ---

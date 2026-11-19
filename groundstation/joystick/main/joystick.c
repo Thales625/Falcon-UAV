@@ -65,11 +65,10 @@ static void joystick_task(void *arg) {
     int delta_x, delta_y;
     float value_x = 0.0f, value_y = 0.0f;
 
+    #ifndef DEBUG
     // comm
     uint8_t recv_data;
     int recv_len;
-
-    #ifndef DEBUG
     uart_flush_input(PORT_USB);
     #endif
 
@@ -139,8 +138,8 @@ static void joystick_task(void *arg) {
         }
 
         #else
-        // ESP_LOGI(TAG, "X: %d | Y: %d", raw_x, raw_y);
-        ESP_LOGI(TAG, "X: %.2f (raw: %d, min: %d, max: %d) | Y: %.2f", value_x, raw_x, min_x, max_x, value_y);
+        ESP_LOGI(TAG, "X: %d | Y: %d", raw_x, raw_y);
+        // ESP_LOGI(TAG, "X: %.2f (raw: %d, min: %d, max: %d) | Y: %.2f", value_x, raw_x, min_x, max_x, value_y);
         #endif
     }
     vTaskDelete(NULL);

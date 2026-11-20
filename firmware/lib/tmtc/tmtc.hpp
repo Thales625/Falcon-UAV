@@ -13,6 +13,9 @@ inline constexpr auto TMTC_AIR_DATA_RATE = LORA_AIR_DATA_RATE_62500;
 inline constexpr uint16_t TMTC_ADDRESS = 0x5554;
 inline constexpr uint8_t TMTC_CHANNEL = 65;
 
+// Communication coordenation
+inline constexpr uint32_t DEFAULT_WINDOW_TIME = 440; // ms
+
 // uplink
 enum TelecommandID : uint8_t {
     DISARM,
@@ -40,13 +43,6 @@ struct __attribute__((packed)) telemetry_payload_t {
     uint32_t ut;
     uint8_t phase;
     float battery_voltage;
-    float altitude;
-
-    // navigation
-    // float position[3];
-    // float velocity[3];
-    // float orientation[3];
-    float angular_velocity[3];
 };
 
 struct __attribute__((packed)) telemetry_packet_t {

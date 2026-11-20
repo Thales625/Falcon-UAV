@@ -26,42 +26,21 @@ enum FlightPhase : uint8_t {
     SHUTDOWN
 };
 
-// Kalman filter input
-struct MeasurementData {
-    uint32_t ut;
-    float pressure;
-    float temperature;
-    gnc::Vec3f acceleration;
-    gnc::Vec3f angular_velocity;
-    int32_t lat_nmea, lon_nmea;
-};
-
-// Kalman filter output
-struct FlightState {
-    gnc::Vec3f position;
-    gnc::Vec3f velocity;
-
-    gnc::Quat<float> orientation;
-    gnc::Vec3f angular_velocity;
-};
 
 class FlightLogic {
 private:
     FlightPhase phase;
 
-    FlightState state;
-
+    float last_ut;
     bool armed;
 public:
     // ctor
     FlightLogic();
 
     // attribs
-    MeasurementData measurement;
-    float target_ang_vel[2]; // roll, pitch
-    float input_cmd[3];      // roll, pitch, throttle
-    float output_cmd[3];     // roll, pitch, throttle
-    float altitude_baro;
+    float ut;
+    float input_cmd[3];  // roll, pitch, throttle
+    float output_cmd[3]; // roll, pitch, throttle
 
     // methods
     void update();

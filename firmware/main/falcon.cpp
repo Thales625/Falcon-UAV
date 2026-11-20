@@ -23,16 +23,13 @@
 
 // components
 #include "lora.h"
-#include "bmp180.h"
-#include "mpu6050.h"
-#include "w25q64.h"
+// #include "w25q64.h"
 
 // FLASH
 #define SPI_MISO GPIO_NUM_12
 #define SPI_MOSI GPIO_NUM_10
 #define SPI_CLK GPIO_NUM_9
 #define W25Q_CS GPIO_NUM_11
-#define FLASH_SAMPLING 5
 
 // LORA
 #define LORA_TX GPIO_NUM_18
@@ -41,11 +38,6 @@
 #define LORA_M1 GPIO_NUM_15
 #define LORA_AUX GPIO_NUM_8
 #define LORA_UART UART_NUM_2
-
-// I2C
-#define SDA_PIN GPIO_NUM_5
-#define SCL_PIN GPIO_NUM_4
-#define I2C_PORT I2C_NUM_0
 
 // GPIOs
 #define BOOT_PIN GPIO_NUM_0
@@ -78,8 +70,6 @@ static QueueHandle_t telecommand_queue;
 
 static led_strip_handle_t led_dev;
 static lora_dev_t lora_dev;
-static bmp180_dev_t bmp_dev;
-static mpu6050_dev_t mpu_dev;
 
 static adc_oneshot_unit_handle_t adc1_handle;
 static adc_cali_handle_t adc1_cali_handle;
@@ -87,10 +77,7 @@ static adc_cali_handle_t adc1_cali_handle;
 enum class AbortCode : uint8_t {
     GPIO_INIT = 1,
     ADC_INIT,
-    I2C_INIT,
     PWM_INIT,
-    BMP180_INIT,
-    MPU6050_INIT,
     W25QXX_INIT,
     LORA_INIT,
     PWM_RUNTIME,
@@ -205,11 +192,6 @@ static void servo_set_angle(uint32_t angle_deg, ledc_channel_t channel) {
 }
 
 static void avionics_task(void *arg) {
-    vector3f_t acceleration = {0, 0, 0};
-    vector3f_t angular_velocity = {0, 0, 0};
-    uint32_t pressure = 0;
-    float temperature = 0.0f;
-
     // battery monitor
     float battery_voltage = read_battery_voltage();
 
@@ -234,24 +216,8 @@ static void avionics_task(void *arg) {
 
         // JOB 1 - (measure + control) - 50 Hz
         {
-            // BMP180: read data
-            if (bmp180_measure(&bmp_dev, &temperature, &pressure, BMP180_MODE_STANDARD) != ESP_OK) {
-                ESP_LOGW(TAG, "BMP180: read failed");
-                continue;
-            }
-
-            // MPU6050: read data
-            if (mpu6050_get_motion(&mpu_dev, &acceleration, &angular_velocity) != ESP_OK) {
-                ESP_LOGW(TAG, "MPU6050: read failed");
-                continue;
-            }
-
-            // update flight logic
-            flight_logic.measurement.ut = static_cast<uint32_t>(esp_timer_get_time()/1000ULL);
-            flight_logic.measurement.pressure = static_cast<float>(pressure);
-            flight_logic.measurement.angular_velocity[0] = angular_velocity.x;
-            flight_logic.measurement.angular_velocity[1] = angular_velocity.y;
-            flight_logic.measurement.angular_velocity[2] = angular_velocity.z;
+            // update ut
+            flight_logic.ut = static_cast<uint32_t>(esp_timer_get_time()/1000ULL);
 
             // consume telecommand
             if (xQueueReceive(telecommand_queue, &tc_payload, 0) == pdTRUE) {
@@ -273,8 +239,8 @@ static void avionics_task(void *arg) {
 
                         decode_attitude_cmd(tc_payload.param, pitch, roll);
 
-                        flight_logic.target_ang_vel[0] = 180.0f * roll;
-                        flight_logic.target_ang_vel[1] = 180.0f * pitch;
+                        flight_logic.input_cmd[0] = roll;
+                        flight_logic.input_cmd[1] = pitch;
                         break;
                     case TelecommandID::SET_TARGET_THROTTLE: // throttle
                         flight_logic.input_cmd[2] = static_cast<float>(tc_payload.param/FIXED_POINT_SCALE);
@@ -288,50 +254,43 @@ static void avionics_task(void *arg) {
             flight_logic.update();
         }
 
-        // JOB 2 - (apply commands) - 25 Hz
-        if (cicle_counter % 2 == 1) {
+        // JOB 2 - (apply commands) - 16 Hz
+        if (cicle_counter % 3 == 1) {
             // apply commands
             servo_set_angle(static_cast<uint32_t>(90.0f + 35.0f*flight_logic.output_cmd[0]), LEDC_CHANNEL_2); // roll (right wing)
             servo_set_angle(static_cast<uint32_t>(90.0f - 35.0f*flight_logic.output_cmd[0]), LEDC_CHANNEL_1); // roll  (left wing)
             servo_set_angle(static_cast<uint32_t>(90.0f + 50.0f*flight_logic.output_cmd[1]), LEDC_CHANNEL_0); // pitch
-            esc_set_pulse_us(1100+static_cast<uint32_t>(flight_logic.output_cmd[2]*900)); // throttle
         }
 
-        // JOB 3 - (battery level + logging) - 10 Hz
+        // JOB 3 - (battery level + telemetry + logging) - 10 Hz
         if (cicle_counter % 5 == 2) {
             // read battery level
-            battery_voltage = 0.9f * battery_voltage + 0.1f * read_battery_voltage();
+            // battery_voltage = 0.9f * battery_voltage + 0.1f * read_battery_voltage();
+            esc_set_pulse_us(1100+static_cast<uint32_t>(flight_logic.output_cmd[2]*900)); // throttle
+
+            // populate telemetry
+            tm_payload.ut = flight_logic.ut;
+            tm_payload.phase = flight_logic.get_phase();
+            tm_payload.battery_voltage = battery_voltage;
+            xQueueOverwrite(telemetry_queue, &tm_payload);
 
             // logging
-            // ESP_LOGI(TAG, "accel=(%.2f, %.2f, %.2f) | pressure=%d | temperature=%.2f", acceleration.x, acceleration.y, acceleration.z, pressure, temperature);
             // ESP_LOGI(TAG, "ut: %d, accel=(%.2f, %.2f, %.2f)", ut, acceleration.x, acceleration.y, acceleration.z);
             // ESP_LOGI(TAG, "ut: %d | roll cmd: %.2f | pitch cmd: %.2f", flight_logic.measurement.ut, flight_logic.input_cmd[0], flight_logic.input_cmd[1]);
             // ESP_LOGI(TAG, "ut: %d | roll cmd: %.2f | roll out: %.2f", flight_logic.measurement.ut, flight_logic.input_cmd[0], flight_logic.output_cmd[0]);
             // ESP_LOGI(TAG, "ut: %d | roll: %.2f | pitch: %.2f | throttle: %.2f", flight_logic.measurement.ut, flight_logic.output_cmd[0], flight_logic.output_cmd[1], flight_logic.output_cmd[2]);
         }
 
-        // JOB 4 - (TC WDT + telemetry) - 2 Hz
+        // JOB 4 - (TC WDT) - 2 Hz
+        /*
         if (cicle_counter % 25 == 3) {
             // detect TC WDT
-            /*
             if (flight_logic.measurement.ut - TC > MAX_WDT) {
                 flight_logic.disarm();
                 // ESP_LOGI(TAG, "WDT Telemetry AUTO DISARM");
             }
-            */
-
-            // populate telemetry
-            tm_payload.ut = flight_logic.measurement.ut;
-            tm_payload.phase = flight_logic.get_phase();
-            tm_payload.battery_voltage = battery_voltage;
-            tm_payload.altitude = flight_logic.altitude_baro;
-
-            tm_payload.angular_velocity[0] = angular_velocity.x;
-            tm_payload.angular_velocity[1] = angular_velocity.y;
-            tm_payload.angular_velocity[2] = angular_velocity.z;
-
-            xQueueOverwrite(telemetry_queue, &tm_payload);
         }
+        */
 
         if (++cicle_counter >= 100) cicle_counter = 0;
     }
@@ -350,51 +309,69 @@ static void lora_task(void *arg) {
     uint16_t tc_checksum = 0;
     uint8_t tc_byte;
 
-    while (1) {
-        // receive telecommand
-        for (uint32_t tc_reads=0; tc_reads<sizeof(tc_magic); tc_reads++) {
-            if (lora_receive_bytes(&lora_dev, &tc_byte, 1, pdMS_TO_TICKS(10)) <= 0) {
-                break;
-            }
+    // communication
+    uint32_t rtt = 100; // initial guess
 
-            tc_magic = (tc_magic >> 8) | ((uint32_t)tc_byte << 24); // little-endian
-
-            if (tc_magic == TELECOMMAND_MAGIC) {
-                int payload_len = lora_receive_bytes(&lora_dev, (uint8_t *)&tc_payload, sizeof(telecommand_payload_t), pdMS_TO_TICKS(100));
-                if (payload_len == sizeof(telecommand_payload_t)) {
-                    int checksum_len = lora_receive_bytes(&lora_dev, (uint8_t *)&tc_checksum, sizeof(tc_checksum), pdMS_TO_TICKS(50));
-                    if (checksum_len == sizeof(tc_checksum)) {
-                        if (tc_checksum == crc16((const uint8_t*)&tc_payload, sizeof(telecommand_payload_t))) {
-                            UBaseType_t items_in_queue = uxQueueMessagesWaiting(telecommand_queue);
-                            ESP_LOGI(TAG, "TC[%d] received %d", items_in_queue, tc_payload.id);
-
-                            if (xQueueSend(telecommand_queue, &tc_payload, 0) != pdTRUE) {
-                                telecommand_payload_t discarded;
-                                xQueueReceive(telecommand_queue, &discarded, 0);
-                                xQueueSend(telecommand_queue, &tc_payload, 0);
-                                ESP_LOGW(TAG, "discard old tc sample: telecommand queue is full!");
-                            }
-                        }
-                    }
-                }
-
-                tc_magic = 0;
-                break;
-            }
-
-            vTaskDelay(pdMS_TO_TICKS(5));
-        }
-
+    for (;;) {
         // transmit telemetry
         if (xQueueReceive(telemetry_queue, &tm_payload, 0) == pdTRUE) {
             tm_packet.payload = tm_payload;
             tm_packet.checksum = crc16((const uint8_t*)&tm_payload, sizeof(telemetry_payload_t));
 
-            if (lora_send_bytes(&lora_dev, (uint8_t *)&tm_packet, sizeof(tm_packet)) == -1) {
-                ESP_LOGE(TAG, "LORA send failed");
+            if (lora_send_bytes(&lora_dev, (uint8_t *)&tm_packet, sizeof(tm_packet)) != -1) {
+                ESP_LOGI(TAG, "TM sended %d", rtt);
             } else {
-                ESP_LOGI(TAG, "TM sended");
+                ESP_LOGE(TAG, "LORA send failed");
             }
+        }
+        uint32_t last_tm_time = static_cast<uint32_t>(esp_timer_get_time()/1000ULL);
+
+        // receive telecommand
+        bool received_tc = false;
+        uint32_t first_tc_time;
+        for (;;) {
+            if (lora_receive_bytes(&lora_dev, &tc_byte, 1, 0) > 0) {
+                tc_magic = (tc_magic >> 8) | ((uint32_t)tc_byte << 24); // little-endian
+
+                if (tc_magic == TELECOMMAND_MAGIC) {
+                    if (!received_tc) {
+                        first_tc_time = static_cast<uint32_t>(esp_timer_get_time()/1000ULL);
+                        received_tc = true;
+
+                        // compute RTT
+                        uint32_t new_rtt = first_tc_time - last_tm_time;
+                        rtt = (rtt + new_rtt)/2;
+                    }
+
+                    int payload_len = lora_receive_bytes(&lora_dev, (uint8_t *)&tc_payload, sizeof(telecommand_payload_t), pdMS_TO_TICKS(100));
+                    if (payload_len == sizeof(telecommand_payload_t)) {
+                        int checksum_len = lora_receive_bytes(&lora_dev, (uint8_t *)&tc_checksum, sizeof(tc_checksum), pdMS_TO_TICKS(50));
+                        if (checksum_len == sizeof(tc_checksum)) {
+                            if (tc_checksum == crc16((const uint8_t*)&tc_payload, sizeof(telecommand_payload_t))) {
+                                if (xQueueSend(telecommand_queue, &tc_payload, 0) != pdTRUE) {
+                                    telecommand_payload_t discarded;
+                                    xQueueReceive(telecommand_queue, &discarded, 0);
+                                    xQueueSend(telecommand_queue, &tc_payload, 0);
+                                    ESP_LOGW(TAG, "discard old tc sample: telecommand queue is full!");
+                                }
+                            }
+                        }
+                    }
+
+                    tc_magic = 0;
+                }
+            }
+
+            // check timeouts
+            uint32_t now = static_cast<uint32_t>(esp_timer_get_time()/1000ULL);
+
+            if (received_tc) { // internal
+                if (now - first_tc_time > DEFAULT_WINDOW_TIME) break; // internal
+            } else { // external
+                if (now - last_tm_time > (2*DEFAULT_WINDOW_TIME + rtt)) break; // external
+            }
+
+            vTaskDelay(pdMS_TO_TICKS(10));
         }
     }
 
@@ -545,52 +522,7 @@ extern "C" void app_main(void) {
         );
     }
 
-    // I2C initialization
-    {
-        AVIONICS_ERROR_CHECK(
-            i2cdev_init(),
-            AbortCode::I2C_INIT,
-            "I2C failed to init"
-        );
-        ESP_LOGI(TAG, "I2C driver initialized");
-        vTaskDelay(pdMS_TO_TICKS(50));
-    }
-
-    // MPU6050 initialization
-    {
-        mpu6050_init_desc(
-            &mpu_dev,
-            MPU6050_I2C_ADDRESS_LOW,
-            I2C_PORT,
-            SDA_PIN,
-            SCL_PIN
-        );
-        vTaskDelay(pdMS_TO_TICKS(50));
-
-        AVIONICS_ERROR_CHECK(mpu6050_init(&mpu_dev), AbortCode::MPU6050_INIT, "MPU6050 failed to init");
-        AVIONICS_ERROR_CHECK(mpu6050_set_full_scale_gyro_range(&mpu_dev, MPU6050_GYRO_RANGE_250), AbortCode::MPU6050_INIT, "MPU6050 failed to set gyro range");
-        AVIONICS_ERROR_CHECK(mpu6050_set_full_scale_accel_range(&mpu_dev, MPU6050_ACCEL_RANGE_8), AbortCode::MPU6050_INIT, "MPU6050 failed to set accel range");
-        AVIONICS_ERROR_CHECK(mpu6050_set_dlpf_mode(&mpu_dev, MPU6050_DLPF_3), AbortCode::MPU6050_INIT, "MPU6050 failed to set DLPF mode");
-
-        ESP_LOGI(TAG, "MPU6050 initialized");
-        vTaskDelay(pdMS_TO_TICKS(50));
-    }
-
-    // BMP180 initialization
-    {
-        bmp180_init_desc(
-            &bmp_dev,
-            I2C_PORT,
-            SDA_PIN,
-            SCL_PIN
-        );
-        vTaskDelay(pdMS_TO_TICKS(50));
-
-        AVIONICS_ERROR_CHECK(bmp180_init(&bmp_dev), AbortCode::BMP180_INIT, "BMP180 failed to init");
-        ESP_LOGI(TAG, "BMP180 initialized");
-        vTaskDelay(pdMS_TO_TICKS(50));
-    }
-
+    /*
     // W25Q64 initialization
     {
         AVIONICS_ERROR_CHECK(
@@ -600,6 +532,7 @@ extern "C" void app_main(void) {
         );
         ESP_LOGI(TAG, "W25Q64 initialized");
     }
+    */
 
     // LORA initialization
     {

@@ -46,34 +46,19 @@ float damper(float current, float target, float dt) {
 }
 
 // CTOR
-FlightLogic::FlightLogic() : phase(FlightPhase::PRE_FLIGHT), armed(false), output_cmd(0.0f, 0.0f, 0.0f)  {}
+FlightLogic::FlightLogic() : phase(FlightPhase::PRE_FLIGHT), last_ut(0.0f), armed(false), output_cmd(0.0f, 0.0f, 0.0f)  {}
 
 void FlightLogic::update() {
-    static float pressure_0 = 1010.0f;
-    static uint32_t last_ut = 0;
-    float dt = static_cast<float>(this->measurement.ut - last_ut) / 1000.0f;
-    last_ut = this->measurement.ut;
-
-    // update altitude (QFE)
-    this->altitude_baro = 44330.f*(1.f - powf(this->measurement.pressure/pressure_0, .1903f));
+    float dt = static_cast<float>(this->ut - this->last_ut) / 1000.0f;
+    this->last_ut = this->ut;
 
     // state machine
     switch (this->phase) {
         case FlightPhase::PRE_FLIGHT:
-            // update initial pressure
-            pressure_0 = (0.05f*this->measurement.pressure) + (0.95f*pressure_0);
-
             if (this->armed) this->phase = FlightPhase::FLIGHT; // ARM
             break;
 
         case FlightPhase::FLIGHT:
-            // fly-by-wire stabilisation
-            // this->input_cmd[0] = (this->target_ang_vel[0] - this->measurement.angular_velocity[0])*0.02f;
-            // this->input_cmd[1] = (this->target_ang_vel[1] - this->measurement.angular_velocity[1])*0.02f;
-
-            this->input_cmd[0] = this->target_ang_vel[0]/180.0f;
-            this->input_cmd[1] = this->target_ang_vel[1]/180.0f;
-
             // control actuators
             if (dt > 0.0f) {
                 this->output_cmd[0] = clamp(damper(this->output_cmd[0], this->input_cmd[0], dt));

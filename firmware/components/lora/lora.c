@@ -1,6 +1,5 @@
 #include "freertos/FreeRTOS.h" // IWYU pragma: keep
 #include "freertos/task.h"
-#include "esp_log.h"
 
 #include "lora.h"
 
@@ -51,8 +50,8 @@ esp_err_t lora_init(lora_dev_t *dev) {
 
     esp_err_t err;
 
-    // buffer RX = 256 bytes | buffer TX = 256 bytes
-    err = uart_driver_install(dev->uart_num, 256, 256, 0, NULL, 0);
+    // buffer RX = 512 bytes | buffer TX = 256 bytes
+    err = uart_driver_install(dev->uart_num, 512, 256, 0, NULL, 0);
     if (err != ESP_OK) return err;
     err = uart_param_config(dev->uart_num, &uart_config);
     if (err != ESP_OK) return err;
@@ -342,7 +341,7 @@ esp_err_t lora_set_transmission_mode(lora_dev_t *dev, lora_transmission_mode_t m
 
 
 int lora_send_bytes(lora_dev_t *dev, uint8_t *bytes, size_t size) {
-    if (dev == NULL) return 0;
+    if (dev == NULL) return -1;
 
     if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) { // lora aux timeout
         return -1;
@@ -350,7 +349,7 @@ int lora_send_bytes(lora_dev_t *dev, uint8_t *bytes, size_t size) {
 
     int written = uart_write_bytes(dev->uart_num, bytes, size);
 
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(2000))) {
+    if (written != size || !lora_wait_aux(dev, pdMS_TO_TICKS(2000))) {
         return -1;
     }
 

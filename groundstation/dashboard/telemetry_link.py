@@ -1,10 +1,9 @@
 import struct
 import threading
-import serial
-import serial.tools.list_ports
 import queue
 from time import sleep, monotonic
 from pathlib import Path
+from traceback import print_exc
 
 from logger import Logger
 from esp_serial import ESPSerialPort
@@ -107,16 +106,17 @@ class TelemetryLink:
         rx_buffer = bytearray()
 
         # transmit window
-        last_tm_time = None
-        tm_interval = 0.0 # initial telemetry interval
-
         window_start_time = 0.0
         window_end_time = 0.0
-        GUARD_TIME = 0.15
-        MAX_WINDOW = 1/2 # 2 Hz interval
+
+        last_tm_time = None
+        last_tc_time = None
 
         next_tc_time = None # time to transmit next TC
-        TC_INTERVAL = 0.04
+
+        rtt = 100e-3 # interval between last tc and next tm
+        TC_INTERVAL = 40e-3
+        WINDOW_SIZE = 440e-3
 
         while self.esp_serial.connected:
             now = monotonic()
@@ -174,32 +174,28 @@ class TelemetryLink:
                         del rx_buffer[0]
                         continue
 
-                    # valid packet
+                    # valid packet (magic & checksum)
 
                     # handle transmit window
                     if transmit_window_pending and last_tm_time is not None:
-                        # update telemetry interval
-                        new_tm_interval = now - last_tm_time
-                        if new_tm_interval > tm_interval:
-                            # slow descent
-                            tm_interval = 0.8*tm_interval + 0.2*new_tm_interval
-                            if tm_interval > MAX_WINDOW: tm_interval = MAX_WINDOW
-                        else:
-                            # fast recovery
-                            tm_interval = 0.5*tm_interval + 0.5*new_tm_interval
-
                         # define transmit window times
                         window_start_time = now
-                        window_end_time = window_start_time + tm_interval - GUARD_TIME
-                        next_tc_time = now
+                        window_end_time = window_start_time + WINDOW_SIZE
+                        next_tc_time = window_start_time
 
-                        print(f"\n\n{tm_interval*1000:.1f} ms | {1/(tm_interval if tm_interval != 0. else 0.01):.2f} Hz")
+                        print(f"\n\nRTT: {rtt*1000:.1f} ms")
                         print(f"{now:.4f} / Open  window \\")
                     else:
                         print("OTHER")
 
                     last_tm_time = now
                     transmit_window_pending = False
+
+                    # compute RTT
+                    if last_tc_time is not None:
+                        new_rtt = last_tm_time - last_tc_time
+
+                        rtt = (rtt + new_rtt)/2
 
                     # remove it from the buffer
                     del rx_buffer[:expected_size]
@@ -222,7 +218,13 @@ class TelemetryLink:
                 if next_tc_time is not None and now >= window_start_time:
                     if now >= window_end_time:
                         # close window
-                        next_tc_time = None
+                        last_tc_time = next_tc_time - TC_INTERVAL
+
+                        # timeout
+                        window_start_time = last_tc_time + 2*rtt
+                        window_end_time = window_start_time + WINDOW_SIZE
+                        next_tc_time = window_start_time
+
                         print(f"{now:.4f} \\ Close window /\n")
                     elif now >= next_tc_time:
                         # get TC
@@ -265,13 +267,14 @@ class TelemetryLink:
                             # transmit
                             self.esp_serial.write(packet)
 
-                            # update next TC transmit time
+                            # update times
                             next_tc_time = now + TC_INTERVAL
 
             except OSError:
                 break
 
             except Exception as e:
+                print_exc()
                 Logger.error(f"serial communication failed: {e}")
                 break
 

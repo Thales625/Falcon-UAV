@@ -262,11 +262,13 @@ static void avionics_task(void *arg) {
             servo_set_angle(static_cast<uint32_t>(90.0f + 50.0f*flight_logic.output_cmd[1]), LEDC_CHANNEL_0); // pitch
         }
 
-        // JOB 3 - (battery level + telemetry + logging) - 10 Hz
+        // JOB 3 - (throttle cmd + battery level + telemetry + logging) - 10 Hz
         if (cicle_counter % 5 == 2) {
-            // read battery level
-            // battery_voltage = 0.9f * battery_voltage + 0.1f * read_battery_voltage();
+            // apply throttle cmd
             esc_set_pulse_us(1100+static_cast<uint32_t>(flight_logic.output_cmd[2]*900)); // throttle
+
+            // read battery level
+            battery_voltage = 0.9f * battery_voltage + 0.1f * read_battery_voltage();
 
             // populate telemetry
             tm_payload.ut = flight_logic.ut;

@@ -113,6 +113,7 @@ class TelemetryLink:
         window_start_time = 0.0
         window_end_time = 0.0
         GUARD_TIME = 0.15
+        MAX_WINDOW = 1/2 # 2 Hz interval
 
         next_tc_time = None # time to transmit next TC
         TC_INTERVAL = 0.04
@@ -181,7 +182,8 @@ class TelemetryLink:
                         new_tm_interval = now - last_tm_time
                         if new_tm_interval > tm_interval:
                             # slow descent
-                            tm_interval = 0.98*tm_interval + 0.02*new_tm_interval
+                            tm_interval = 0.8*tm_interval + 0.2*new_tm_interval
+                            if tm_interval > MAX_WINDOW: tm_interval = MAX_WINDOW
                         else:
                             # fast recovery
                             tm_interval = 0.5*tm_interval + 0.5*new_tm_interval
@@ -191,8 +193,8 @@ class TelemetryLink:
                         window_end_time = window_start_time + tm_interval - GUARD_TIME
                         next_tc_time = now
 
+                        print(f"\n\n{tm_interval*1000:.1f} ms | {1/(tm_interval if tm_interval != 0. else 0.01):.2f} Hz")
                         print(f"{now:.4f} / Open  window \\")
-                        print(f"       {1/(tm_interval if tm_interval != 0. else 0.01):.4f} Hz")
                     else:
                         print("OTHER")
 

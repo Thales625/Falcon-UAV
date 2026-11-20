@@ -2,6 +2,7 @@ import serial
 from serial.tools import list_ports
 from serial.serialutil import SerialException
 from time import sleep
+from traceback import print_exc
 
 from logger import Logger
 
@@ -92,4 +93,10 @@ class ESPSerialPort:
             return None
 
     def write(self, data:Buffer) -> int|None:
-        return self.serial_port.write(data)
+        try:
+            return self.serial_port.write(data)
+        except SerialException as e:
+            print_exc()
+            Logger.error("ESP Serial communication")
+            return None
+

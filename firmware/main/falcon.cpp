@@ -65,6 +65,9 @@
 
 static const char* TAG = "avionics";
 
+constexpr uint32_t avionics_interval = 20; // 20 ms = 50 Hz
+
+static TaskHandle_t avionics_task_handle = nullptr;
 static QueueHandle_t telemetry_queue;
 static QueueHandle_t telecommand_queue;
 
@@ -204,7 +207,7 @@ static void avionics_task(void *arg) {
 
     // frequency
     TickType_t last_tick = xTaskGetTickCount();
-    constexpr TickType_t loop_interval = pdMS_TO_TICKS(20); // 20 ms = 50 Hz
+    constexpr TickType_t avionics_interval_ticks = pdMS_TO_TICKS(avionics_interval);
     uint32_t cicle_counter = 0;
 
     // TC WDT
@@ -212,43 +215,12 @@ static void avionics_task(void *arg) {
 
     // main loop
     for (;;) {
-        vTaskDelayUntil(&last_tick, loop_interval);
+        vTaskDelayUntil(&last_tick, avionics_interval_ticks);
 
         // JOB 1 - (measure + control) - 50 Hz
         {
             // update ut
             flight_logic.ut = static_cast<uint32_t>(esp_timer_get_time()/1000ULL);
-
-            // consume telecommand
-            if (xQueueReceive(telecommand_queue, &tc_payload, 0) == pdTRUE) {
-                // tc_last_time = flight_logic.measurement.ut;
-
-                switch (tc_payload.id) {
-                    case TelecommandID::DISARM:
-                        if (tc_payload.param == TELECOMMAND_MAGIC) {
-                            flight_logic.disarm();
-                        }
-                        break;
-                    case TelecommandID::ARM:
-                        if (tc_payload.param == TELECOMMAND_MAGIC) {
-                            flight_logic.arm();
-                        }
-                        break;
-                    case TelecommandID::SET_TARGET_ANG_VEL: // roll, pitch
-                        float roll, pitch;
-
-                        decode_attitude_cmd(tc_payload.param, pitch, roll);
-
-                        flight_logic.input_cmd[0] = roll;
-                        flight_logic.input_cmd[1] = pitch;
-                        break;
-                    case TelecommandID::SET_TARGET_THROTTLE: // throttle
-                        flight_logic.input_cmd[2] = static_cast<float>(tc_payload.param/FIXED_POINT_SCALE);
-                        break;
-                    default:
-                        break;
-                }
-            }
 
             // update flight logic
             flight_logic.update();
@@ -256,25 +228,18 @@ static void avionics_task(void *arg) {
 
         // JOB 2 - (apply commands) - 16 Hz
         if (cicle_counter % 3 == 1) {
-            // apply commands
             servo_set_angle(static_cast<uint32_t>(90.0f + 35.0f*flight_logic.output_cmd[0]), LEDC_CHANNEL_2); // roll (right wing)
             servo_set_angle(static_cast<uint32_t>(90.0f - 35.0f*flight_logic.output_cmd[0]), LEDC_CHANNEL_1); // roll  (left wing)
             servo_set_angle(static_cast<uint32_t>(90.0f + 50.0f*flight_logic.output_cmd[1]), LEDC_CHANNEL_0); // pitch
         }
 
-        // JOB 3 - (throttle cmd + battery level + telemetry + logging) - 10 Hz
+        // JOB 3 - (throttle cmd + battery level + logging) - 10 Hz
         if (cicle_counter % 5 == 2) {
             // apply throttle cmd
             esc_set_pulse_us(1100+static_cast<uint32_t>(flight_logic.output_cmd[2]*900)); // throttle
 
             // read battery level
             battery_voltage = 0.9f * battery_voltage + 0.1f * read_battery_voltage();
-
-            // populate telemetry
-            tm_payload.ut = flight_logic.ut;
-            tm_payload.phase = flight_logic.get_phase();
-            tm_payload.battery_voltage = battery_voltage;
-            xQueueOverwrite(telemetry_queue, &tm_payload);
 
             // logging
             // ESP_LOGI(TAG, "ut: %d, accel=(%.2f, %.2f, %.2f)", ut, acceleration.x, acceleration.y, acceleration.z);
@@ -295,6 +260,46 @@ static void avionics_task(void *arg) {
         */
 
         if (++cicle_counter >= 100) cicle_counter = 0;
+
+        // consume telecommand
+        if (xQueueReceive(telecommand_queue, &tc_payload, 0) == pdTRUE) {
+            // tc_last_time = flight_logic.measurement.ut;
+            switch (tc_payload.id) {
+                case TelecommandID::DISARM:
+                    if (tc_payload.param == TELECOMMAND_MAGIC) {
+                        flight_logic.disarm();
+                    }
+                    break;
+                case TelecommandID::ARM:
+                    if (tc_payload.param == TELECOMMAND_MAGIC) {
+                        flight_logic.arm();
+                    }
+                    break;
+                case TelecommandID::SET_TARGET_ANG_VEL: // roll, pitch
+                    float roll, pitch;
+
+                    decode_attitude_cmd(tc_payload.param, pitch, roll);
+
+                    flight_logic.input_cmd[0] = roll;
+                    flight_logic.input_cmd[1] = pitch;
+                    break;
+                case TelecommandID::SET_TARGET_THROTTLE: // throttle
+                    flight_logic.input_cmd[2] = static_cast<float>(tc_payload.param/FIXED_POINT_SCALE);
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        // telemetry supply
+        if (ulTaskNotifyTake(pdTRUE, 0) > 0) {
+            // populate telemetry
+            tm_payload.ut = flight_logic.ut;
+            tm_payload.phase = flight_logic.get_phase();
+            tm_payload.battery_voltage = battery_voltage;
+
+            xQueueOverwrite(telemetry_queue, &tm_payload);
+        }
     }
     vTaskDelete(NULL);
 }
@@ -330,6 +335,7 @@ static void lora_task(void *arg) {
 
         // receive telecommand
         bool received_tc = false;
+        bool requested_telemetry = false;
         uint32_t first_tc_time;
         for (;;) {
             if (lora_receive_bytes(&lora_dev, &tc_byte, 1, 0) > 0) {
@@ -342,7 +348,7 @@ static void lora_task(void *arg) {
 
                         // compute RTT
                         uint32_t new_rtt = first_tc_time - last_tm_time;
-                        rtt = (rtt + new_rtt)/2;
+                        rtt = 0.9*rtt + 0.1*new_rtt;
                     }
 
                     int payload_len = lora_receive_bytes(&lora_dev, (uint8_t *)&tc_payload, sizeof(telecommand_payload_t), pdMS_TO_TICKS(100));
@@ -364,16 +370,32 @@ static void lora_task(void *arg) {
                 }
             }
 
-            // check timeouts
+            // time control
             uint32_t now = static_cast<uint32_t>(esp_timer_get_time()/1000ULL);
 
+            int32_t remaining_window;
             if (received_tc) { // internal
-                if (now - first_tc_time > DEFAULT_WINDOW_TIME) break; // internal
+                remaining_window = first_tc_time + DEFAULT_WINDOW_TIME - now;
             } else { // external
-                if (now - last_tm_time > (2*DEFAULT_WINDOW_TIME + rtt)) break; // external
+                remaining_window = last_tm_time + (2*DEFAULT_WINDOW_TIME + rtt) - now;
             }
 
+            // request new telemetry
+            if (!requested_telemetry) {
+                if (remaining_window <= avionics_interval + 5) {
+                    xTaskNotifyGive(avionics_task_handle);
+                    requested_telemetry = true;
+                }
+            }
+
+            // check timeouts
+            if (remaining_window <= 0) break;
+
             vTaskDelay(pdMS_TO_TICKS(10));
+        }
+
+        if (!requested_telemetry) {
+            xTaskNotifyGive(avionics_task_handle);
         }
     }
 
@@ -546,9 +568,9 @@ extern "C" void app_main(void) {
         lora_dev.uart_num = LORA_UART;
         lora_dev.baud_rate = 9600;
         AVIONICS_ERROR_CHECK(lora_init(&lora_dev), AbortCode::LORA_INIT, "LoRa failed to init");
-        lora_set_power(&lora_dev, LORA_POWER_22_DBM);
+        // lora_set_power(&lora_dev, LORA_POWER_22_DBM);
         // lora_set_power(&lora_dev, LORA_POWER_17_DBM);
-        // lora_set_power(&lora_dev, LORA_POWER_13_DBM);
+        lora_set_power(&lora_dev, LORA_POWER_13_DBM);
         lora_set_rssi(&lora_dev, false);
         lora_set_address(&lora_dev, TMTC_ADDRESS);
         lora_set_channel(&lora_dev, TMTC_CHANNEL);
@@ -564,6 +586,6 @@ extern "C" void app_main(void) {
     }
 
     // create tasks
-    xTaskCreatePinnedToCore(avionics_task, "avionics", 4096, NULL, 10, NULL, 1); // APP_CPU
+    xTaskCreatePinnedToCore(avionics_task, "avionics", 4096, NULL, 10, &avionics_task_handle, 1); // APP_CPU
     xTaskCreatePinnedToCore(lora_task, "lora", 4096, NULL, 8, NULL, 0); // PRO_CPU
 }

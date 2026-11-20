@@ -195,7 +195,7 @@ class TelemetryLink:
                     if last_tc_time is not None:
                         new_rtt = last_tm_time - last_tc_time
 
-                        rtt = (rtt + new_rtt)/2
+                        rtt = 0.9*rtt + 0.1*new_rtt
 
                     # remove it from the buffer
                     del rx_buffer[:expected_size]

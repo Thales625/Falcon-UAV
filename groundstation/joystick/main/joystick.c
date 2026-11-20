@@ -80,6 +80,10 @@ static void joystick_task(void *arg) {
         adc_oneshot_read(adc_handle, ADC_CH_X, &raw_x);
         adc_oneshot_read(adc_handle, ADC_CH_Y, &raw_y);
 
+        #ifdef DEBUG
+        ESP_LOGI(TAG, "X: %d | Y: %d", raw_x, raw_y);
+        // ESP_LOGI(TAG, "X: %.2f (raw: %d, min: %d, max: %d) | Y: %.2f", value_x, raw_x, min_x, max_x, value_y);
+        #else
         // limit readings
         if (raw_x > max_x) raw_x = max_x;
         if (raw_x < min_x) raw_x = min_x;
@@ -123,7 +127,6 @@ static void joystick_task(void *arg) {
         }
 
         // handle comm
-        #ifndef DEBUG
         gpio_set_level(LED_PIN, 0);
 
         recv_len = uart_read_bytes(PORT_USB, &recv_data, 1, TIMEOUT_LOOP);
@@ -136,10 +139,6 @@ static void joystick_task(void *arg) {
 
             gpio_set_level(LED_PIN, 1);
         }
-
-        #else
-        ESP_LOGI(TAG, "X: %d | Y: %d", raw_x, raw_y);
-        // ESP_LOGI(TAG, "X: %.2f (raw: %d, min: %d, max: %d) | Y: %.2f", value_x, raw_x, min_x, max_x, value_y);
         #endif
     }
     vTaskDelete(NULL);

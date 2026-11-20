@@ -1,6 +1,7 @@
 from time import sleep
 import struct
 
+from logger import Logger
 from esp_serial import ESPSerialPort
 
 class Joystick:
@@ -30,14 +31,14 @@ class Joystick:
 
             raw_bytes = self.esp_serial.read(4)
 
-            if len(raw_bytes) != 4:
-                print("Joystick: Timeout")
+            if raw_bytes is None or len(raw_bytes) != 4:
+                Logger.warning("Joystick: Timeout")
                 return None
 
             value = struct.unpack("<f", raw_bytes)[0]
 
             if not (-1.0 <= value <= 1.0):
-                print(f"Joystick: Invalid value <{value}>")
+                Logger.warning(f"Joystick: Invalid value <{value}>")
                 return None
 
             data.append(value)

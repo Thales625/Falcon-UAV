@@ -4,6 +4,7 @@ import struct
 
 from logger import Logger
 from telemetry_link import TelemetryLink
+from conn_toolbar import ConnToolbar
 
 from .base.widget import Widget
 
@@ -78,22 +79,27 @@ class ControllerWidget(Widget):
 
         layout.addWidget(self.arm_button, alignment=Qt.AlignmentFlag.AlignHCenter)
 
-        layout.addStretch()
+        # layout.addStretch()
 
         # sticks
-        sticks = QHBoxLayout()
         self.joystick = JoystickWidget()
         self.thrust_lever = ThrustLeverWidget()
 
         self.joystick.moved.connect(self.on_ang_vel_stick)
         self.thrust_lever.thrust.connect(self.on_throttle_lever)
 
+        sticks = QHBoxLayout()
         sticks.addWidget(self.joystick)
         sticks.addStretch()
         sticks.addWidget(self.thrust_lever)
 
         layout.addLayout(sticks)
+
+        # Connection Toolbar
+        self.conn_toolbar = ConnToolbar(self.joystick.joy_comm.esp_serial)
         layout.addStretch()
+        layout.addWidget(self.conn_toolbar)
+
 
         # apply layout
         self.setLayout(layout)

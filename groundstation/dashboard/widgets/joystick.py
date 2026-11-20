@@ -1,20 +1,25 @@
-from PyQt6.QtWidgets import QWidget, QVBoxLayout
+from PyQt6.QtWidgets import QWidget
 from PyQt6.QtGui import QPainter, QColor, QPen
 from PyQt6.QtCore import Qt, QPointF, pyqtSignal
 import math
 
 from joystick import Joystick
-from conn_toolbar import ConnToolbar
 
-class JoystickCanvas(QWidget):
+class JoystickWidget(QWidget):
     moved = pyqtSignal(float, float)
 
-    def __init__(self, parent=None):
-        super().__init__(parent)
+    def __init__(self):
+        super().__init__()
+
+        # joystick
         self.using_mouse = False
+        self.joy_comm = Joystick()
+
+        # canvas
         self.stick_pos = QPointF(0, 0)
         self.base_radius = 70
         self.stick_radius = 25
+
         self.setMinimumSize(180, 180)
 
     def paintEvent(self, event):
@@ -63,40 +68,15 @@ class JoystickCanvas(QWidget):
         self.moved.emit(x, y)
         self.update()
 
-class JoystickWidget(QWidget):
-    moved = pyqtSignal(float, float)
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-
-        # Joystick
-        self.joy_comm = Joystick()
-
-        # Joystick Canvas
-        self.canvas = JoystickCanvas(self)
-        self.canvas.moved.connect(self.moved)
-
-        # Connection Toolbar
-        self.conn_toolbar = ConnToolbar(self.joy_comm.esp_serial)
-
-        # Config Layout
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-
-        layout.addWidget(self.canvas)
-        # layout.addStretch()
-        layout.addWidget(self.conn_toolbar)
-
     def tick(self):
         # get esp32 joystick info
-        if not self.canvas.using_mouse and self.joy_comm.esp_serial.connected:
+        if not self.using_mouse and self.joy_comm.esp_serial.connected:
             pos = self.joy_comm.request_package()
             if pos is not None and len(pos) == 2:
                 # validate range
                 if math.isnan(pos[0]) or pos[0] < -1.0 or pos[0] > 1.0: return
                 if math.isnan(pos[1]) or pos[1] < -1.0 or pos[1] > 1.0: return
 
-                self.canvas.stick_pos = QPointF(pos[0]*self.canvas.base_radius, pos[1]*self.canvas.base_radius)
+                self.stick_pos = QPointF(pos[0]*self.base_radius, pos[1]*self.base_radius)
                 self.moved.emit(pos[0], pos[1])
-                self.canvas.update()
+                self.update()

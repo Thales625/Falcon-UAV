@@ -6,6 +6,7 @@ inline constexpr float FIXED_POINT_SCALE = 10000.0f;
 
 inline constexpr uint32_t TELEMETRY_MAGIC   = 0x544C4D59; // "TLMY"
 inline constexpr uint32_t TELECOMMAND_MAGIC = 0x54434D44; // "TCMD"
+inline constexpr uint32_t TELECONFIG_MAGIC = 0x54434647; // "TCFG"
 
 // FOR LORA
 #include "lora.h"
@@ -18,7 +19,7 @@ inline constexpr uint32_t DEFAULT_WINDOW_TIME = 440; // ms
 
 // uplink
 enum TelecommandID : uint8_t {
-    DISARM,
+    DISARM = 0,
     ARM,
     SET_TARGET_ANG_VEL,
     SET_TARGET_THROTTLE,
@@ -48,5 +49,26 @@ struct __attribute__((packed)) telemetry_payload_t {
 struct __attribute__((packed)) telemetry_packet_t {
     uint32_t magic;
     telemetry_payload_t payload;
+    uint16_t checksum;
+};
+
+
+
+
+// config
+enum TeleconfigID : uint8_t {
+    ACK = 1,
+    NACK,
+    SET_W
+};
+
+struct __attribute__((packed)) teleconfig_payload_t {
+    uint8_t id;
+    int32_t param;
+};
+
+struct __attribute__((packed)) teleconfig_packet_t {
+    uint32_t magic;
+    teleconfig_payload_t payload;
     uint16_t checksum;
 };

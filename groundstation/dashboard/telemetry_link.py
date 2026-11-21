@@ -8,7 +8,7 @@ from traceback import print_exc
 from logger import Logger
 from esp_serial import ESPSerialPort
 
-from parser import parse_telemetry_header, parse_telecommand_header, get_variable
+from parser import parse_telemetry_header, parse_telecommand_header, parse_teleconfig_header, get_variable
 
 class TelemetryLink:
     def __init__(self, telemetry_queue:queue.Queue, telecommand_queue:queue.PriorityQueue):
@@ -47,6 +47,12 @@ class TelemetryLink:
             Logger.error(f"<Parser> Fatal error processing telecommand header: {e}")
             exit()
 
+        try:
+            self.TCFG_MAGIC_SIZE, self.TCFG_MAGIC_BYTES, self.TCFG_PACKET_FORMAT, self.TCFG_PACKET_FIELDS, self.TCFG_ENUM = parse_teleconfig_header(header_path)
+        except Exception as e:
+            Logger.error(f"<Parser> Fatal error processing teleconfig header: {e}")
+            exit()
+
         fixed_point_scale_str = get_variable(header_path, "FIXED_POINT_SCALE")
         if fixed_point_scale_str is None:
             Logger.error("<Parser> FIXED_POINT_SCALE define not found!")
@@ -54,8 +60,19 @@ class TelemetryLink:
         self.FIXED_POINT_SCALE = float(fixed_point_scale_str.replace('f', ''))
 
         # get packet size
-        self.TM_PACKET_SIZE = struct.calcsize(self.TM_PACKET_FORMAT)
-        self.TC_PACKET_SIZE = struct.calcsize(self.TC_PACKET_FORMAT)
+        self.TM_PACKET_SIZE   = struct.calcsize(self.TM_PACKET_FORMAT)
+        self.TC_PACKET_SIZE   = struct.calcsize(self.TC_PACKET_FORMAT)
+        self.TCFG_PACKET_SIZE = struct.calcsize(self.TCFG_PACKET_FORMAT)
+
+        # teleconfig
+        self.tcfg_tx_packet = {
+            "id": 0,
+            "param": 0
+        }
+
+        # communication protocol
+        self.window_time = int(get_variable(header_path, "DEFAULT_WINDOW_TIME"))/1000
+        self.tx_interval = 80e-3
 
     @staticmethod
     def crc16(data: bytes) -> int:
@@ -102,173 +119,232 @@ class TelemetryLink:
         # sort by priority
         self.tc_callbacks.sort(key=lambda item: item["priority"], reverse=True)
 
+    def tcfg_set_w(self, w:int):
+        self.tcfg_tx_packet["id"] = self.TCFG_ENUM["SET_W"]
+        self.tcfg_tx_packet["param"] = w
+
     def tmtc_task(self):
         rx_buffer = bytearray()
 
         # transmit window
-        window_start_time = 0.0
-        window_end_time = 0.0
+        window_start_time = monotonic()
+        window_end_time = window_start_time + self.window_time
+        last_window_start_time = window_start_time
 
-        last_tm_time = None
-        last_tc_time = None
+        next_tx_time = window_start_time # next time to transmit
+        next_window_time = None
 
-        next_tc_time = None # time to transmit next TC
-
-        rtt = 100e-3 # interval between last tc and next tm
-        TC_INTERVAL = 40e-3
-        WINDOW_SIZE = 440e-3
+        tx_interval = self.window_time / 2
+        rtt = 200e-3 # interval between last tc and next tm
+        GUARD_TIME = 50e-3
 
         while self.esp_serial.connected:
             now = monotonic()
             transmit_window_pending = True
 
-            # debug
-            # print health
-            '''
-            for callback in self.tc_callbacks:
-                interval = callback["interval"]
-                if interval is None or interval <= 0: interval = 0.01
-                print(f"name: {callback['name']} | freq: {1/interval}")
-            print("=================")
-            '''
-            # DEBUG
-
             try:
-                # TELEMETRY
                 available = self.esp_serial.in_waiting
                 if available: rx_buffer.extend(self.esp_serial.read(available))
-                while True:
-                    magic_index = rx_buffer.find(self.TM_MAGIC_BYTES)
 
-                    if magic_index < 0:
+                # receive (teleconfig or telecommand)
+                while True: # process all buffer
+                    # process teleconfig
+                    tcfg_magic_index = rx_buffer.find(self.TCFG_MAGIC_BYTES)
+                    tm_magic_index = rx_buffer.find(self.TM_MAGIC_BYTES)
+
+                    if tcfg_magic_index != -1: # PROCESS TELECONFIG
+                        del rx_buffer[:tcfg_magic_index] # discard bytes before magic
+
+                        # expected packet size, including optional rssi
+                        expected_size = self.TCFG_PACKET_SIZE + (1 if self.HAS_RSSI else 0)
+
+                        if len(rx_buffer) < expected_size: break
+
+                        raw_packet = bytes(rx_buffer[:expected_size])
+
+                        if self.HAS_RSSI:
+                            full_packet = raw_packet[:-1]
+                            crc_data = raw_packet[self.TCFG_MAGIC_SIZE:-3]
+                        else:
+                            full_packet = raw_packet
+                            crc_data = raw_packet[self.TCFG_MAGIC_SIZE:-2]
+
+                        unpacked_data = struct.unpack(self.TCFG_PACKET_FORMAT, full_packet)
+                        packet = dict(zip(self.TCFG_PACKET_FIELDS, unpacked_data))
+
+                        del rx_buffer[:expected_size] # remove this packet from the buffer
+
+                        # validate checksum
+                        if packet["checksum"] == self.crc16(crc_data):
+                            print(f"Receive TCFG id={packet['id']} | param={packet['param']}")
+
+                            # process teleconfig
+                            if packet["id"] == self.TCFG_ENUM["SET_W"]:
+                                if self.tcfg_tx_packet["id"] == self.TCFG_ENUM["SET_W"] and self.tcfg_tx_packet["param"] == packet["param"]:
+                                    next_window_time = self.tcfg_tx_packet["param"]/1000
+                                    self.tcfg_tx_packet["id"] = self.TCFG_ENUM["ACK"]
+
+                            # update watchdog
+                            self.wdt_last_packet = now
+                        else:
+                            Logger.warning("TELECONFIG CHECKSUM UNMATCH")
+                            continue
+                    elif tm_magic_index != -1: # PROCESS TELECOMMAND
+                        del rx_buffer[:tm_magic_index] # discard bytes before magic
+
+                        # expected packet size, including optional rssi
+                        expected_size = self.TM_PACKET_SIZE + (1 if self.HAS_RSSI else 0)
+
+                        if len(rx_buffer) < expected_size: break
+
+                        raw_packet = bytes(rx_buffer[:expected_size])
+
+                        if self.HAS_RSSI:
+                            full_packet = raw_packet[:-1]
+                            crc_data = raw_packet[self.TM_MAGIC_SIZE:-3]
+                        else:
+                            full_packet = raw_packet
+                            crc_data = raw_packet[self.TM_MAGIC_SIZE:-2]
+
+                        unpacked_data = struct.unpack(self.TM_PACKET_FORMAT, full_packet)
+                        packet = dict(zip(self.TM_PACKET_FIELDS, unpacked_data))
+
+                        del rx_buffer[:expected_size] # remove this packet from the buffer
+
+                        # validate checksum
+                        if packet["checksum"] == self.crc16(crc_data):
+                            del packet["magic"] # remove magic from packet
+                            del packet["checksum"] # remove checksum from packet
+
+                            if self.HAS_RSSI: packet["rssi"] = raw_packet[-1] - 256 # convert rssi
+                            self.wdt_last_packet = now # update watchdog
+                            packet["ut"] /= 1000 # convert timestamp
+
+                            self.telemetry_queue.put(packet) # add packet to queue
+                        else:
+                            Logger.warning("TELEMETRY CHECKSUM UNMATCH")
+                            continue
+                    else:
                         # preserve possible partial magic sequence
-                        keep = self.TM_MAGIC_SIZE - 1
+                        keep = min(self.TM_MAGIC_SIZE, self.TCFG_MAGIC_SIZE) - 1
                         if len(rx_buffer) > keep: del rx_buffer[:-keep]
                         break
 
-                    # discard bytes before magic
-                    if magic_index > 0: del rx_buffer[:magic_index]
-
-                    # expected packet size, including optional rssi
-                    expected_size = self.TM_PACKET_SIZE + (1 if self.HAS_RSSI else 0)
-
-                    if len(rx_buffer) < expected_size: break
-
-                    raw_packet = bytes(rx_buffer[:expected_size])
-
-                    if self.HAS_RSSI:
-                        full_packet = raw_packet[:-1]
-                        crc_data = raw_packet[self.TM_MAGIC_SIZE:-3]
-                    else:
-                        full_packet = raw_packet
-                        crc_data = raw_packet[self.TM_MAGIC_SIZE:-2]
-
-                    unpacked_data = struct.unpack(self.TM_PACKET_FORMAT, full_packet)
-
-                    packet = dict(zip(self.TM_PACKET_FIELDS, unpacked_data))
-
-                    # validate checksum
-                    if packet["checksum"] != self.crc16(crc_data):
-                        Logger.warning("CHECKSUM UNMATCH!")
-                        # advance one byte and attempt synchronization again
-                        del rx_buffer[0]
-                        continue
-
-                    # valid packet (magic & checksum)
-
                     # handle transmit window
-                    if transmit_window_pending and last_tm_time is not None:
+                    if transmit_window_pending:
+                        tx_interval = self.tx_interval
+
+                        # compute RTT
+                        now = monotonic()
+                        new_rtt = now - last_window_start_time - self.window_time
+                        rtt = 0.9*rtt + 0.1*new_rtt
+                        if rtt > 1.0: rtt = 1.0
+                        elif rtt < 0: rtt = 0
+
                         # define transmit window times
+                        last_window_start_time = window_start_time
                         window_start_time = now
-                        window_end_time = window_start_time + WINDOW_SIZE
-                        next_tc_time = window_start_time
+                        window_end_time = window_start_time + self.window_time# - GUARD_TIME
+                        next_tx_time = window_start_time
 
-                        print(f"\n\nRTT: {rtt*1000:.1f} ms")
-                        print(f"{now:.4f} / Open  window \\")
-                    else:
-                        print("OTHER")
+                        # print(f"\n\nRTT: {rtt*1000:.1f} ms")
+                        # print(f"{now:.4f} / Open  window \\")
 
-                    last_tm_time = now
                     transmit_window_pending = False
 
-                    # compute RTT
-                    if last_tc_time is not None:
-                        new_rtt = last_tm_time - last_tc_time
+                    print(f"I ({monotonic()*1000:.0f}) TM: {rtt*1000:.0f}")
 
-                        rtt = 0.9*rtt + 0.1*new_rtt
+                # TRANSMIT
+                now = monotonic()
+                if now >= window_start_time:
+                    if now >= window_end_time: # close window
+                        # if transmitted tcfg is an ack it can stop
+                        if self.tcfg_tx_packet["id"] == self.TCFG_ENUM["ACK"]:
+                            self.tcfg_tx_packet["id"] = 0
+                            self.tcfg_tx_packet["param"] = 0
 
-                    # remove it from the buffer
-                    del rx_buffer[:expected_size]
-
-                    del packet["magic"]
-                    del packet["checksum"]
-
-                    # convert rssi
-                    if self.HAS_RSSI: packet["rssi"] = raw_packet[-1] - 256
-
-                    # update watchdog
-                    self.wdt_last_packet = now
-
-                    # convert timestamp
-                    packet["ut"] /= 1000
-
-                    self.telemetry_queue.put(packet)
-
-                # TELECOMMAND
-                if next_tc_time is not None and now >= window_start_time:
-                    if now >= window_end_time:
-                        # close window
-                        last_tc_time = next_tc_time - TC_INTERVAL
+                        if next_window_time is not None:
+                            self.window_time = next_window_time
+                            next_window_time = None
 
                         # timeout
-                        window_start_time = last_tc_time + 2*rtt
-                        window_end_time = window_start_time + WINDOW_SIZE
-                        next_tc_time = window_start_time
+                        last_tx_time = next_tx_time - tx_interval
+                        last_window_start_time = window_start_time
+                        window_start_time += self.window_time + rtt + GUARD_TIME
+                        # window_start_time = last_tx_time + rtt + rtt/2 # extra rtt/2 for safety
+                        window_end_time = last_tx_time + self.window_time
+                        next_tx_time = window_start_time
 
-                        print(f"{now:.4f} \\ Close window /\n")
-                    elif now >= next_tc_time:
-                        # get TC
-                        tc = None
-                        try:
-                            # get tc from queue
-                            priority, sequence, tc = self.telecommand_queue.get_nowait()
-                        except queue.Empty:
-                            # get tc from callbacks
-                            for callback in self.tc_callbacks:
-                                if now > callback["last_run"] + callback["target_interval"]:
-                                    tc = callback["func"]()
-                                    callback["interval"] = now - callback["last_run"]
-                                    callback["last_run"] = now
-                                    break
+                        # print(f"{now:.4f} \\ Close window /\n")
+                    elif now >= next_tx_time:
+                        packet = None
 
-                        if tc is not None:
-                            print(f"{now:.4f}     id: {tc['id']}")
-
-                            # treat TC packet
+                        if self.tcfg_tx_packet["id"] != 0: # transmit teleconfig
+                            # create TCFG packet
                             values = []
-                            for field in self.TC_PACKET_FIELDS:
+                            for field in self.TCFG_PACKET_FIELDS:
                                 if field == "magic":
-                                    values.append(int.from_bytes(self.TC_MAGIC_BYTES, byteorder="little"))
+                                    values.append(int.from_bytes(self.TCFG_MAGIC_BYTES, byteorder="little"))
                                 else:
-                                    value = tc.get(field, 0)
+                                    value = self.tcfg_tx_packet.get(field, 0)
                                     if isinstance(value, float):
                                         value = int(value * self.FIXED_POINT_SCALE)
                                     elif isinstance(value, bytes):
                                         value = int.from_bytes(value, byteorder="little", signed=True)
                                     values.append(value)
 
-                            packet = struct.pack(self.TC_PACKET_FORMAT, *values)
-                            payload_bytes = packet[self.TC_MAGIC_SIZE:-2]
+                            packet = struct.pack(self.TCFG_PACKET_FORMAT, *values)
+                            payload_bytes = packet[self.TCFG_MAGIC_SIZE:-2]
                             calculated_crc = self.crc16(payload_bytes)
 
-                            values[self.TC_PACKET_FIELDS.index("checksum")] = calculated_crc
-                            packet = struct.pack(self.TC_PACKET_FORMAT, *values)
+                            values[self.TCFG_PACKET_FIELDS.index("checksum")] = calculated_crc
+                            packet = struct.pack(self.TCFG_PACKET_FORMAT, *values)
 
-                            # transmit
+                            print(f"Transmit TCFG id={self.tcfg_tx_packet['id']} | param={self.tcfg_tx_packet['param']}")
+                        else: # transmit telecommand
+                            tc = None
+                            try:
+                                # get tc from queue
+                                priority, sequence, tc = self.telecommand_queue.get_nowait()
+                            except queue.Empty:
+                                # get tc from callbacks
+                                for callback in self.tc_callbacks:
+                                    if now > callback["last_run"] + callback["target_interval"]:
+                                        tc = callback["func"]()
+                                        callback["interval"] = now - callback["last_run"]
+                                        callback["last_run"] = now
+                                        break
+
+                            if tc is not None:
+                                # print(f"TC    {now:.4f}    id: {tc['id']}")
+                                print(f"I ({monotonic()*1000:.0f}) TC: id={tc['id']} | param=0")
+
+                                # treat TC packet
+                                values = []
+                                for field in self.TC_PACKET_FIELDS:
+                                    if field == "magic":
+                                        values.append(int.from_bytes(self.TC_MAGIC_BYTES, byteorder="little"))
+                                    else:
+                                        value = tc.get(field, 0)
+                                        if isinstance(value, float):
+                                            value = int(value * self.FIXED_POINT_SCALE)
+                                        elif isinstance(value, bytes):
+                                            value = int.from_bytes(value, byteorder="little", signed=True)
+                                        values.append(value)
+
+                                packet = struct.pack(self.TC_PACKET_FORMAT, *values)
+                                payload_bytes = packet[self.TC_MAGIC_SIZE:-2]
+                                calculated_crc = self.crc16(payload_bytes)
+
+                                values[self.TC_PACKET_FIELDS.index("checksum")] = calculated_crc
+                                packet = struct.pack(self.TC_PACKET_FORMAT, *values)
+
+                        if packet is not None:
+                            # transmit packet
                             self.esp_serial.write(packet)
 
-                            # update times
-                            next_tc_time = now + TC_INTERVAL
+                            # update next transmission time
+                            next_tx_time = now + tx_interval
 
             except OSError:
                 break

@@ -300,73 +300,123 @@ static void avionics_task(void *arg) {
 
             xQueueOverwrite(telemetry_queue, &tm_payload);
         }
+
+        vTaskDelay(pdMS_TO_TICKS(5));
     }
     vTaskDelete(NULL);
 }
 
 static void lora_task(void *arg) {
+    // RX
+    uint8_t rx_byte;
+    uint32_t rx_magic = 0;
+    uint16_t rx_checksum = 0;
+
+    // telecommand
+    telecommand_payload_t tc_payload;
+
     // telemetry
     telemetry_packet_t tm_packet;
     telemetry_payload_t tm_payload;
     tm_packet.magic = TELEMETRY_MAGIC;
 
-    // telecommand
-    telecommand_payload_t tc_payload;
-    uint32_t tc_magic = 0;
-    uint16_t tc_checksum = 0;
-    uint8_t tc_byte;
+    // teleconfig
+    teleconfig_packet_t tcfg_packet;
+    teleconfig_payload_t tcfg_payload;
+    tcfg_packet.magic = TELECONFIG_MAGIC;
+    tcfg_packet.payload.id = 0;
 
-    // communication
+    // communication protocol
+    uint32_t next_window_time = 0;
+    uint32_t window_time = DEFAULT_WINDOW_TIME;
     uint32_t rtt = 100; // initial guess
 
     for (;;) {
-        // transmit telemetry
-        if (xQueueReceive(telemetry_queue, &tm_payload, 0) == pdTRUE) {
+        // transmit (teleconfig or telemetry)
+        if (tcfg_packet.payload.id != 0) { // teleconfig
+            tcfg_packet.checksum = crc16((const uint8_t*)&tcfg_packet.payload, sizeof(teleconfig_payload_t));
+            lora_send_bytes(&lora_dev, (uint8_t *)&tcfg_packet, sizeof(tcfg_packet));
+            ESP_LOGI(TAG, "Transmit TCFG: id=%d | param=%d", tcfg_packet.payload.id, tcfg_packet.payload.param);
+        } else if (xQueueReceive(telemetry_queue, &tm_payload, 0) == pdTRUE) { // telemetry
             tm_packet.payload = tm_payload;
             tm_packet.checksum = crc16((const uint8_t*)&tm_payload, sizeof(telemetry_payload_t));
 
             if (lora_send_bytes(&lora_dev, (uint8_t *)&tm_packet, sizeof(tm_packet)) != -1) {
-                ESP_LOGI(TAG, "TM sended %d", rtt);
+                ESP_LOGI("TM", "%d", rtt);
             } else {
                 ESP_LOGE(TAG, "LORA send failed");
             }
+        } else {
+            ESP_LOGE("TM", "EMPTY QUEUE");
         }
-        uint32_t last_tm_time = static_cast<uint32_t>(esp_timer_get_time()/1000ULL);
+        uint32_t last_tx_time = static_cast<uint32_t>(esp_timer_get_time()/1000ULL);
 
-        // receive telecommand
-        bool received_tc = false;
+        // receive (teleconfig or telecommand)
         bool requested_telemetry = false;
+        bool received_tc = false;
         uint32_t first_tc_time;
         for (;;) {
-            if (lora_receive_bytes(&lora_dev, &tc_byte, 1, 0) > 0) {
-                tc_magic = (tc_magic >> 8) | ((uint32_t)tc_byte << 24); // little-endian
+            if (lora_receive_bytes(&lora_dev, &rx_byte, 1, 0) > 0) {
+                rx_magic = (rx_magic >> 8) | ((uint32_t)rx_byte << 24); // little-endian
 
-                if (tc_magic == TELECOMMAND_MAGIC) {
+                if (rx_magic == TELECOMMAND_MAGIC || rx_magic == TELECONFIG_MAGIC) {
                     if (!received_tc) {
                         first_tc_time = static_cast<uint32_t>(esp_timer_get_time()/1000ULL);
                         received_tc = true;
 
                         // compute RTT
-                        uint32_t new_rtt = first_tc_time - last_tm_time;
+                        uint32_t new_rtt = first_tc_time - last_tx_time;
                         rtt = 0.9*rtt + 0.1*new_rtt;
+                        if (rtt > 1000) rtt = 1000;
+                        else if (rtt < 20) rtt = 20;
                     }
 
-                    int payload_len = lora_receive_bytes(&lora_dev, (uint8_t *)&tc_payload, sizeof(telecommand_payload_t), pdMS_TO_TICKS(100));
-                    if (payload_len == sizeof(telecommand_payload_t)) {
-                        int checksum_len = lora_receive_bytes(&lora_dev, (uint8_t *)&tc_checksum, sizeof(tc_checksum), pdMS_TO_TICKS(50));
-                        if (checksum_len == sizeof(tc_checksum)) {
-                            if (tc_checksum == crc16((const uint8_t*)&tc_payload, sizeof(telecommand_payload_t))) {
-                                if (xQueueSend(telecommand_queue, &tc_payload, 0) != pdTRUE) {
-                                    telecommand_payload_t discarded;
-                                    xQueueReceive(telecommand_queue, &discarded, 0);
-                                    xQueueSend(telecommand_queue, &tc_payload, 0);
-                                    ESP_LOGW(TAG, "discard old tc sample: telecommand queue is full!");
+                    if (rx_magic == TELECOMMAND_MAGIC) {
+                        // RECV TELECOMMAND
+                        int payload_len = lora_receive_bytes(&lora_dev, (uint8_t *)&tc_payload, sizeof(telecommand_payload_t), pdMS_TO_TICKS(100));
+                        if (payload_len == sizeof(telecommand_payload_t)) {
+                            int checksum_len = lora_receive_bytes(&lora_dev, (uint8_t *)&rx_checksum, sizeof(rx_checksum), pdMS_TO_TICKS(50));
+                            if (checksum_len == sizeof(rx_checksum)) {
+                                if (rx_checksum == crc16((const uint8_t*)&tc_payload, sizeof(telecommand_payload_t))) {
+                                    ESP_LOGI("TC", "id=%d | param=%d", tc_payload.id, tc_payload.param);
+                                    if (xQueueSend(telecommand_queue, &tc_payload, 0) != pdTRUE) {
+                                        telecommand_payload_t discarded;
+                                        xQueueReceive(telecommand_queue, &discarded, 0);
+                                        xQueueSend(telecommand_queue, &tc_payload, 0);
+                                        ESP_LOGW(TAG, "discard old tc sample: telecommand queue is full!");
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // RECV TELECONFIG
+                        int payload_len = lora_receive_bytes(&lora_dev, (uint8_t *)&tcfg_payload, sizeof(teleconfig_payload_t), pdMS_TO_TICKS(100));
+                        if (payload_len == sizeof(teleconfig_payload_t)) {
+                            int checksum_len = lora_receive_bytes(&lora_dev, (uint8_t *)&rx_checksum, sizeof(rx_checksum), pdMS_TO_TICKS(50));
+                            if (checksum_len == sizeof(rx_checksum)) {
+                                if (rx_checksum == crc16((const uint8_t*)&tcfg_payload, sizeof(teleconfig_payload_t))) {
+                                    ESP_LOGI(TAG, "Receive TCFG: id=%d | param=%d", tcfg_payload.id, tcfg_payload.param);
+                                    // process teleconfig
+                                    if (tcfg_payload.id == TeleconfigID::ACK) {
+                                        switch (tcfg_packet.payload.id) {
+                                            case TeleconfigID::SET_W:
+                                                next_window_time = static_cast<uint32_t>(tcfg_packet.payload.param);
+                                                break;
+                                            default:
+                                                break;
+                                        }
+                                        // stop transmitting tcfg
+                                        tcfg_packet.payload.id = 0;
+                                    } else {
+                                        tcfg_packet.payload.id = tcfg_payload.id;
+                                        tcfg_packet.payload.param = tcfg_payload.param;
+                                    }
                                 }
                             }
                         }
                     }
 
-                    tc_magic = 0;
+                    rx_magic = 0;
                 }
             }
 
@@ -375,28 +425,39 @@ static void lora_task(void *arg) {
 
             int32_t remaining_window;
             if (received_tc) { // internal
-                remaining_window = first_tc_time + DEFAULT_WINDOW_TIME - now;
+                remaining_window = first_tc_time + window_time - now;
             } else { // external
-                remaining_window = last_tm_time + (2*DEFAULT_WINDOW_TIME + rtt) - now;
+                // remaining_window = last_tx_time + window_time + rtt + rtt/2 - now;
+                remaining_window = last_tx_time + window_time + rtt - now;
+                // remaining_window = last_tx_time + (2*window_time + rtt) - now;
             }
 
             // request new telemetry
             if (!requested_telemetry) {
-                if (remaining_window <= avionics_interval + 5) {
+                if (remaining_window <= avionics_interval + 20) {
                     xTaskNotifyGive(avionics_task_handle);
                     requested_telemetry = true;
                 }
             }
 
-            // check timeouts
-            if (remaining_window <= 0) break;
-
             vTaskDelay(pdMS_TO_TICKS(10));
+
+            // check timeouts
+            if (remaining_window <= 0) {
+                // close window
+                if (next_window_time != 0) {
+                    window_time = next_window_time;
+                    next_window_time = 0;
+                }
+                break;
+            }
         }
 
         if (!requested_telemetry) {
             xTaskNotifyGive(avionics_task_handle);
         }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
 
     vTaskDelete(NULL);

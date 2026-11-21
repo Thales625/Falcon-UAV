@@ -72,7 +72,7 @@ class TelemetryLink:
 
         # communication protocol
         self.window_time = int(get_variable(header_path, "DEFAULT_WINDOW_TIME"))/1000
-        self.tx_interval = 80e-3
+        self.tx_interval = 40e-3
 
     @staticmethod
     def crc16(data: bytes) -> int:
@@ -119,9 +119,9 @@ class TelemetryLink:
         # sort by priority
         self.tc_callbacks.sort(key=lambda item: item["priority"], reverse=True)
 
-    def tcfg_set_w(self, w:int):
-        self.tcfg_tx_packet["id"] = self.TCFG_ENUM["SET_W"]
-        self.tcfg_tx_packet["param"] = w
+    def transmit_TCFG(self, id, param):
+        self.tcfg_tx_packet["id"] = id
+        self.tcfg_tx_packet["param"] = param
 
     def tmtc_task(self):
         rx_buffer = bytearray()
@@ -135,8 +135,9 @@ class TelemetryLink:
         next_window_time = None
 
         tx_interval = self.window_time / 2
-        rtt = 200e-3 # interval between last tc and next tm
-        GUARD_TIME = 50e-3
+        rtt = 100e-3 # interval between last tc and next tm
+        GUARD_TIME = 0
+        # GUARD_TIME = 50e-3
 
         while self.esp_serial.connected:
             now = monotonic()
@@ -188,7 +189,6 @@ class TelemetryLink:
                             self.wdt_last_packet = now
                         else:
                             Logger.warning("TELECONFIG CHECKSUM UNMATCH")
-                            continue
                     elif tm_magic_index != -1: # PROCESS TELECOMMAND
                         del rx_buffer[:tm_magic_index] # discard bytes before magic
 
@@ -223,7 +223,6 @@ class TelemetryLink:
                             self.telemetry_queue.put(packet) # add packet to queue
                         else:
                             Logger.warning("TELEMETRY CHECKSUM UNMATCH")
-                            continue
                     else:
                         # preserve possible partial magic sequence
                         keep = min(self.TM_MAGIC_SIZE, self.TCFG_MAGIC_SIZE) - 1
@@ -244,11 +243,8 @@ class TelemetryLink:
                         # define transmit window times
                         last_window_start_time = window_start_time
                         window_start_time = now
-                        window_end_time = window_start_time + self.window_time# - GUARD_TIME
+                        window_end_time = window_start_time + self.window_time
                         next_tx_time = window_start_time
-
-                        # print(f"\n\nRTT: {rtt*1000:.1f} ms")
-                        # print(f"{now:.4f} / Open  window \\")
 
                     transmit_window_pending = False
 
@@ -268,15 +264,12 @@ class TelemetryLink:
                             next_window_time = None
 
                         # timeout
-                        last_tx_time = next_tx_time - tx_interval
                         last_window_start_time = window_start_time
                         window_start_time += self.window_time + rtt + GUARD_TIME
-                        # window_start_time = last_tx_time + rtt + rtt/2 # extra rtt/2 for safety
-                        window_end_time = last_tx_time + self.window_time
+                        window_end_time = window_start_time + self.window_time - GUARD_TIME
                         next_tx_time = window_start_time
 
-                        # print(f"{now:.4f} \\ Close window /\n")
-                    elif now >= next_tx_time:
+                    elif now >= next_tx_time: # transmit time
                         packet = None
 
                         if self.tcfg_tx_packet["id"] != 0: # transmit teleconfig
@@ -316,8 +309,7 @@ class TelemetryLink:
                                         break
 
                             if tc is not None:
-                                # print(f"TC    {now:.4f}    id: {tc['id']}")
-                                print(f"I ({monotonic()*1000:.0f}) TC: id={tc['id']} | param=0")
+                                print(f"I ({monotonic()*1000:.0f}) TC: id={tc['id']}")
 
                                 # treat TC packet
                                 values = []

@@ -11,6 +11,7 @@ if __name__ == "__main__":
     from widgets.navball import NavballWidget
     from widgets.controller import ControllerWidget
     from widgets.controller_debugger import ControllerDebuggerWidget
+    from widgets.teleconfig import TeleconfigWidget
 
     STATUS_INTERVAL     = 200e-3
     CONTROLLER_INTERVAL = 100e-3
@@ -68,10 +69,15 @@ if __name__ == "__main__":
                 window.telemetry_link,
                 interval=CONTROLLER_INTERVAL
             ),
-            ControllerDebuggerWidget(
-                "Controller Debugger",
+            TeleconfigWidget(
+                "Teleconfig",
                 window.telemetry_link,
             )
+
+            # ControllerDebuggerWidget(
+            #     "Controller Debugger",
+            #     window.telemetry_link,
+            # )
         ], 400)
     ]
 

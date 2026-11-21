@@ -322,9 +322,10 @@ static void lora_task(void *arg) {
 
     // teleconfig
     teleconfig_packet_t tcfg_packet;
-    teleconfig_payload_t tcfg_payload;
+    teleconfig_payload_t tcfg_rx_payload;
     tcfg_packet.magic = TELECONFIG_MAGIC;
     tcfg_packet.payload.id = 0;
+    tcfg_packet.payload.param = 0;
 
     // communication protocol
     uint32_t next_window_time = 0;
@@ -390,14 +391,14 @@ static void lora_task(void *arg) {
                         }
                     } else {
                         // RECV TELECONFIG
-                        int payload_len = lora_receive_bytes(&lora_dev, (uint8_t *)&tcfg_payload, sizeof(teleconfig_payload_t), pdMS_TO_TICKS(100));
+                        int payload_len = lora_receive_bytes(&lora_dev, (uint8_t *)&tcfg_rx_payload, sizeof(teleconfig_payload_t), pdMS_TO_TICKS(100));
                         if (payload_len == sizeof(teleconfig_payload_t)) {
                             int checksum_len = lora_receive_bytes(&lora_dev, (uint8_t *)&rx_checksum, sizeof(rx_checksum), pdMS_TO_TICKS(50));
                             if (checksum_len == sizeof(rx_checksum)) {
-                                if (rx_checksum == crc16((const uint8_t*)&tcfg_payload, sizeof(teleconfig_payload_t))) {
-                                    ESP_LOGI(TAG, "Receive TCFG: id=%d | param=%d", tcfg_payload.id, tcfg_payload.param);
+                                if (rx_checksum == crc16((const uint8_t*)&tcfg_rx_payload, sizeof(teleconfig_payload_t))) {
+                                    ESP_LOGI(TAG, "Receive TCFG: id=%d | param=%d", tcfg_rx_payload.id, tcfg_rx_payload.param);
                                     // process teleconfig
-                                    if (tcfg_payload.id == TeleconfigID::ACK) {
+                                    if (tcfg_rx_payload.id == TeleconfigID::ACK) {
                                         switch (tcfg_packet.payload.id) {
                                             case TeleconfigID::SET_W:
                                                 next_window_time = static_cast<uint32_t>(tcfg_packet.payload.param);
@@ -408,8 +409,8 @@ static void lora_task(void *arg) {
                                         // stop transmitting tcfg
                                         tcfg_packet.payload.id = 0;
                                     } else {
-                                        tcfg_packet.payload.id = tcfg_payload.id;
-                                        tcfg_packet.payload.param = tcfg_payload.param;
+                                        tcfg_packet.payload.id = tcfg_rx_payload.id;
+                                        tcfg_packet.payload.param = tcfg_rx_payload.param;
                                     }
                                 }
                             }
@@ -423,14 +424,7 @@ static void lora_task(void *arg) {
             // time control
             uint32_t now = static_cast<uint32_t>(esp_timer_get_time()/1000ULL);
 
-            int32_t remaining_window;
-            if (received_tc) { // internal
-                remaining_window = first_tc_time + window_time - now;
-            } else { // external
-                // remaining_window = last_tx_time + window_time + rtt + rtt/2 - now;
-                remaining_window = last_tx_time + window_time + rtt - now;
-                // remaining_window = last_tx_time + (2*window_time + rtt) - now;
-            }
+            int32_t remaining_window = last_tx_time + window_time + rtt - now;
 
             // request new telemetry
             if (!requested_telemetry) {
@@ -442,7 +436,7 @@ static void lora_task(void *arg) {
 
             vTaskDelay(pdMS_TO_TICKS(10));
 
-            // check timeouts
+            // check timeout
             if (remaining_window <= 0) {
                 // close window
                 if (next_window_time != 0) {

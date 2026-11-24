@@ -30,19 +30,19 @@ float clamp(float value, float min=-1.0f, float max=1.0f) {
     return value;
 }
 
-float damper(float current, float target, float dt) {
-    static constexpr float damping_factor = 0.05;
-    static constexpr float max_cmd_per_second = 10.0;
+float actuator_filter(float current, float target, float dt, float max_rate=120.0f, float damping_factor=0.05f) {
+    float error = target - current;
 
-    float alpha = dt / (damping_factor + dt);
-    float filtered_step = current + alpha * (target - current);
+    // first order damper
+    const float alpha = dt / (damping_factor + dt);
+    error = error * alpha;
 
-    float max_displacement = max_cmd_per_second * dt;
-    float actual_displacement = filtered_step - current;
-    if (actual_displacement > max_displacement) actual_displacement = max_displacement;
-    else if (actual_displacement < -max_displacement) actual_displacement = -max_displacement;
+    // rate limiter
+    const float max_step = max_rate * dt;
+    if (error >= max_step) error = max_step;
+    else if (error <= -max_step) error = -max_step;
 
-    return current + actual_displacement;
+    return current + error;
 }
 
 // CTOR
@@ -61,25 +61,46 @@ void FlightLogic::update() {
         case FlightPhase::FLIGHT:
             // control actuators
             if (dt > 0.0f) {
-                this->output_cmd[0] = clamp(damper(this->output_cmd[0], this->input_cmd[0], dt));
-                this->output_cmd[1] = clamp(damper(this->output_cmd[1], this->input_cmd[1], dt));
-                this->output_cmd[2] = clamp(damper(this->output_cmd[2], this->input_cmd[2], dt), 0.0f);
+                // this->output_cmd[0] = clamp(rate_limit(this->output_cmd[0], this->input_cmd[0], dt)); // roll
+                // this->output_cmd[1] = clamp(rate_limit(this->output_cmd[1], this->input_cmd[1], dt)); // pitch
+                // this->output_cmd[2] = clamp(damper(rate_limit(this->output_cmd[2], this->input_cmd[2], dt), 0.0f); // throttle
+
+                // roll
+                this->output_cmd[0] = clamp(
+                    actuator_filter(
+                        this->output_cmd[0],
+                        this->input_cmd[0],
+                        dt
+                    )
+                );
+
+                // pitch
+                this->output_cmd[1] = clamp(
+                    actuator_filter(
+                        this->output_cmd[1],
+                        this->input_cmd[1],
+                        dt
+                    )
+                );
+
+                // throttle
+                this->output_cmd[2] = clamp(
+                    actuator_filter(
+                        this->output_cmd[2],
+                        this->input_cmd[2],
+                        dt,
+                        100.0f,
+                        0.5f
+                    ),
+                    0.0f, 1.0f
+                );
             }
 
-            if (!this->armed) this->phase = FlightPhase::SHUTDOWN; // DISARM
-            break;
-
-        case FlightPhase::SHUTDOWN:
-            if (this->armed) { // ARM
-                this->phase = FlightPhase::PRE_FLIGHT;
-                this->armed = false;
-            }
+            if (!this->armed) this->phase = FlightPhase::PRE_FLIGHT; // DISARM
             break;
     }
 
     if (!this->armed) {
-        this->output_cmd[0] = 0.0f;
-        this->output_cmd[1] = 0.0f;
         this->output_cmd[2] = 0.0f;
     }
 }

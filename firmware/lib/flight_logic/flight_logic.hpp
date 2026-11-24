@@ -22,8 +22,7 @@ typedef signed char int8_t;
 
 enum FlightPhase : uint8_t {
     PRE_FLIGHT,
-    FLIGHT,
-    SHUTDOWN
+    FLIGHT
 };
 
 
@@ -31,14 +30,14 @@ class FlightLogic {
 private:
     FlightPhase phase;
 
-    float last_ut;
+    uint32_t last_ut;
     bool armed;
 public:
     // ctor
     FlightLogic();
 
     // attribs
-    float ut;
+    uint32_t ut;
     float input_cmd[3];  // roll, pitch, throttle
     float output_cmd[3]; // roll, pitch, throttle
 

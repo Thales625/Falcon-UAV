@@ -49,7 +49,7 @@ class StatusWidget(Widget):
         # update wdt
         time_without_signal = self._last_update - self.link.wdt_last_packet
         self.wdt_label.setText(f"WDT: {time_without_signal:.1f} s")
-        if time_without_signal >= self.link.WDT_TIMEOUT:
+        if time_without_signal >= self.link.watchdog_timer:
             self.wdt_label.setStyleSheet("font-size: 22px; font-weight: bold; color: #c62828;")
         else:
             self.wdt_label.setStyleSheet("font-size: 22px; font-weight: bold; color: white;")

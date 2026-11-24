@@ -6,7 +6,7 @@ from pathlib import Path
 from traceback import print_exc
 
 from logger import Logger
-from esp_serial import ESPSerialPort
+from lora_serial import LoRaSerial
 
 from parser import parse_telemetry_header, parse_telecommand_header, parse_teleconfig_header, get_variable
 
@@ -19,16 +19,6 @@ class TelemetryLink:
         self.tc_callbacks = []
 
         self.thread: threading.Thread | None = None
-
-        # ESP Serial connection
-        def connect_callback(sucess:bool):
-            if sucess:
-                self.thread = threading.Thread(target=self.tmtc_task, daemon=True)
-                self.thread.start()
-        self.esp_serial = ESPSerialPort(baudrate=115200, connect_callback=connect_callback)
-
-        self.wdt_last_packet = monotonic()
-        self.WDT_TIMEOUT = 1.0
 
         self.HAS_RSSI = True
 
@@ -64,6 +54,18 @@ class TelemetryLink:
         self.TC_PACKET_SIZE   = struct.calcsize(self.TC_PACKET_FORMAT)
         self.TCFG_PACKET_SIZE = struct.calcsize(self.TCFG_PACKET_FORMAT)
 
+        # LoRa serial connection
+        def connect_callback(sucess:bool):
+            if sucess:
+                self.thread = threading.Thread(target=self.tmtc_task, daemon=True)
+                self.thread.start()
+
+        channel = get_variable(header_path, "TMTC_CHANNEL")
+        address = get_variable(header_path, "TMTC_ADDRESS")
+        air_data_rate = get_variable(header_path, "TMTC_AIR_DATA_RATE")
+        self.lora_serial = LoRaSerial(address, channel, air_data_rate, baudrate=115200, subpacket=0xC0, power=0x00)
+        self.lora_serial.set_connect_callback(connect_callback)
+
         # teleconfig
         self.tcfg_tx_packet = {
             "id": 0,
@@ -73,6 +75,13 @@ class TelemetryLink:
         # communication protocol
         self.window_time = int(get_variable(header_path, "DEFAULT_WINDOW_TIME"))/1000
         self.tx_interval = 40e-3
+
+        # watchdog timer
+        self.wdt_last_packet = monotonic()
+
+    @property
+    def watchdog_timer(self):
+        return self.window_time * 2
 
     @staticmethod
     def crc16(data: bytes) -> int:
@@ -87,13 +96,16 @@ class TelemetryLink:
         return crc
 
     def connect(self, port:str):
-        return self.esp_serial.connect(port)
+        return self.lora_serial.connect(port)
 
     def disconnect(self):
-        self.esp_serial.disconnect()
+        self.lora_serial.disconnect()
 
-    def transmit(self, id, param, priority=5):
-        if not self.esp_serial.connected: return False
+    def add_telecommand(self, id, param, priority=5):
+        """
+        Send telecommand to queue.
+        """
+        if not self.lora_serial.connected: return False
 
         packet = {
             "id": id,
@@ -134,18 +146,21 @@ class TelemetryLink:
         next_tx_time = window_start_time # next time to transmit
         next_window_time = None
 
-        tx_interval = self.window_time / 2
+        tx_interval = self.window_time / 2 # start in safe mode
         rtt = 100e-3 # interval between last tc and next tm
-        GUARD_TIME = 0
-        # GUARD_TIME = 50e-3
+        GUARD_TIME = 50e-3
 
-        while self.esp_serial.connected:
+        while self.lora_serial.connected:
+            if not self.lora_serial.running:
+                sleep(0.2)
+                continue
+
             now = monotonic()
             transmit_window_pending = True
 
             try:
-                available = self.esp_serial.in_waiting
-                if available: rx_buffer.extend(self.esp_serial.read(available))
+                available = self.lora_serial.in_waiting
+                if available: rx_buffer.extend(self.lora_serial.read(available))
 
                 # receive (teleconfig or telecommand)
                 while True: # process all buffer
@@ -265,8 +280,8 @@ class TelemetryLink:
 
                         # timeout
                         last_window_start_time = window_start_time
-                        window_start_time += self.window_time + rtt + GUARD_TIME
-                        window_end_time = window_start_time + self.window_time - GUARD_TIME
+                        window_start_time = window_end_time + rtt + GUARD_TIME
+                        window_end_time += rtt + self.window_time
                         next_tx_time = window_start_time
 
                     elif now >= next_tx_time: # transmit time
@@ -333,7 +348,7 @@ class TelemetryLink:
 
                         if packet is not None:
                             # transmit packet
-                            self.esp_serial.write(packet)
+                            self.lora_serial.write(packet)
 
                             # update next transmission time
                             next_tx_time = now + tx_interval
@@ -348,4 +363,4 @@ class TelemetryLink:
 
             sleep(0.005)
 
-        self.esp_serial.disconnect()
+        self.lora_serial.disconnect()

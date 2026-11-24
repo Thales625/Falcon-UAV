@@ -62,8 +62,8 @@ class JoystickWidget(QWidget):
 
         self.stick_pos = delta
 
-        x =  delta.x() / self.base_radius
-        y = -delta.y() / self.base_radius
+        x = delta.x() / self.base_radius
+        y = delta.y() / self.base_radius
 
         self.moved.emit(x, y)
         self.update()
@@ -73,6 +73,10 @@ class JoystickWidget(QWidget):
         if not self.using_mouse and self.joy_comm.esp_serial.connected:
             pos = self.joy_comm.request_package()
             if pos is not None and len(pos) == 2:
+                # invert axis
+                pos[0] = -pos[0]
+                pos[1] = -pos[1]
+
                 # validate range
                 if math.isnan(pos[0]) or pos[0] < -1.0 or pos[0] > 1.0: return
                 if math.isnan(pos[1]) or pos[1] < -1.0 or pos[1] > 1.0: return

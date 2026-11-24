@@ -2,11 +2,11 @@ from time import sleep
 import struct
 
 from logger import Logger
-from esp_serial import ESPSerialPort
+from serial_port import SerialPort
 
 class Joystick:
     def __init__(self):
-        self.esp_serial = ESPSerialPort(baudrate=9600, reset=False)
+        self.esp_serial = SerialPort(baudrate=9600, reset_on_connect=False)
 
     def connect(self, port:str):
         return self.esp_serial.connect(port)

@@ -47,13 +47,9 @@ def _get_enum(enums, enum_name):
             return result
     raise ValueError(f"Enum {enum_name} not found")
 
-def parse_flight_phases(filepath):
+def parse_enum(filepath:str, enum:str):
     header = CppHeaderParser.CppHeader(filepath)
-
-    # get enum values
-    enum = _get_enum(header.enums, "FlightPhase")
-
-    return enum
+    return _get_enum(header.enums, enum)
 
 def parse_telecommand_header(filepath):
     header = CppHeaderParser.CppHeader(filepath)

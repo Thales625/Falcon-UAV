@@ -8,9 +8,26 @@ class ThrustLeverWidget(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
 
-        self.setMinimumSize(120, 350)
-
         self.value = 0.0
+
+        self.setMinimumSize(120, 350)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def keyPressEvent(self, event:QKeyEvent):
+        key = event.key()
+        value = None
+        if key >= 48 and key <= 57:
+            value = (key-48)/9.0
+        elif key == Qt.Key.Key_Space:
+            value = 0.0
+            print("ZERO THROTTLE")
+
+        if value is not None:
+            self.value = value
+            self.thrust.emit(self.value)
+            self.update()
+
+        super().keyPressEvent(event)
 
     def paintEvent(self, event):
         p = QPainter(self)

@@ -14,6 +14,8 @@ class TeleconfigWidget(Widget):
 
         layout = QVBoxLayout()
 
+        layout.addStretch()
+
         # ID (combo box)
         id_layout = QHBoxLayout()
         id_layout.addWidget(QLabel("ID:"))

@@ -4,7 +4,7 @@ if __name__ == "__main__":
 
     from PyQt6.QtCore import Qt
     from main_window import MainWindow, init
-    from parser import parse_flight_phases
+    from parser import parse_enum
 
     from widgets.graph import GraphWidget
     from widgets.status import StatusWidget
@@ -24,7 +24,7 @@ if __name__ == "__main__":
     # get flight phase enum
     base_dir = Path(__file__).resolve().parent
     header_path = (base_dir / "../../firmware/lib/flight_logic/flight_logic.hpp").resolve()
-    flight_phase_enum = parse_flight_phases(header_path)
+    flight_phase_enum = parse_enum(header_path, "FlightPhase")
     phase_by_value = {v: k.replace("_", " ").lower().capitalize() for k, v in flight_phase_enum.items()}
 
     # create panels

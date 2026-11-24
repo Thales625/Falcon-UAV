@@ -32,7 +32,8 @@ class MainWindow(QMainWindow):
         self.timer.start(50)
 
         # --- toolbar ---
-        self.conn_toolbar = ConnToolbar(self.telemetry_link.esp_serial, lambda: self.store.clear())
+        self.conn_toolbar = ConnToolbar(self.telemetry_link.lora_serial)
+        self.conn_toolbar.set_connect_callback(lambda: self.store.clear())
         self.addToolBar(self.conn_toolbar)
 
         # --- window ---

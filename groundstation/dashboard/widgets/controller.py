@@ -97,18 +97,17 @@ class ControllerWidget(Widget):
 
         # Connection Toolbar
         self.conn_toolbar = ConnToolbar(self.joystick.joy_comm.esp_serial)
-        layout.addStretch()
+        # layout.addStretch()
         layout.addWidget(self.conn_toolbar)
-
 
         # apply layout
         self.setLayout(layout)
 
     def set_arm(self, state):
         if state: # arm
-            self.link.transmit(id=self.link.TC_ENUM["ARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
+            self.link.add_telecommand(id=self.link.TC_ENUM["ARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
         else: # disarm
-            self.link.transmit(id=self.link.TC_ENUM["DISARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
+            self.link.add_telecommand(id=self.link.TC_ENUM["DISARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
 
         self.arm_button.setText("ARMED" if state else "DISARMED")
 

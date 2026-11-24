@@ -1,4 +1,7 @@
 - i2c Order connector
 - 5v connector
-- GND_P and GND connection
+- GND_P and GND connection (PWM)
 - increase flash memory tracks width
+- LoRa 5v VCC
+- LoRa fixed holes connection
+- GPIO 6 add 100nF capacitor

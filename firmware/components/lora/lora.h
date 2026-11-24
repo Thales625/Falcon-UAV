@@ -10,12 +10,12 @@ extern "C" {
 #endif
 
 typedef enum {
-    LORA_AIR_DATA_RATE_2400  = 0x00,
-    LORA_AIR_DATA_RATE_4800  = 0x02,
-    LORA_AIR_DATA_RATE_9600  = 0x03,
-    LORA_AIR_DATA_RATE_19200 = 0x04,
-    LORA_AIR_DATA_RATE_38400 = 0x05,
-    LORA_AIR_DATA_RATE_62500 = 0x06
+    LORA_AIR_DATA_RATE_2400  = 0x02,
+    LORA_AIR_DATA_RATE_4800  = 0x03,
+    LORA_AIR_DATA_RATE_9600  = 0x04,
+    LORA_AIR_DATA_RATE_19200 = 0x05,
+    LORA_AIR_DATA_RATE_38400 = 0x06,
+    LORA_AIR_DATA_RATE_62500 = 0x07
 } lora_air_data_rate_t;
 
 typedef enum {
@@ -61,11 +61,11 @@ typedef struct {
 esp_err_t lora_init(lora_dev_t *dev);
 esp_err_t lora_set_address(lora_dev_t *dev, uint16_t address);
 esp_err_t lora_set_channel(lora_dev_t *dev, uint8_t channel);
-esp_err_t lora_set_rssi(lora_dev_t *dev, bool enable);
+esp_err_t lora_set_packet_rssi(lora_dev_t *dev, bool enable);
 esp_err_t lora_set_air_data_rate(lora_dev_t *dev, lora_air_data_rate_t rate);
 esp_err_t lora_set_power(lora_dev_t *dev, lora_power_t power);
 
-esp_err_t lora_set_packet_timeout(lora_dev_t *dev, lora_subpacket_t size);
+esp_err_t lora_set_subpacket_size(lora_dev_t *dev, lora_subpacket_t size);
 esp_err_t lora_set_module_uart_baud(lora_dev_t *dev, lora_uart_baud_t baud);
 esp_err_t lora_set_transmission_mode(lora_dev_t *dev, lora_transmission_mode_t mode);
 

@@ -44,6 +44,10 @@ struct __attribute__((packed)) telemetry_payload_t {
     uint32_t ut;
     uint8_t phase;
     float battery_voltage;
+
+    // gps data
+    int32_t lat_nmea, lon_nmea;
+    uint8_t satellites;
 };
 
 struct __attribute__((packed)) telemetry_packet_t {

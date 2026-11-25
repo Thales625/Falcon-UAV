@@ -22,6 +22,7 @@
 #include "crc.hpp"
 
 // components
+#include "gps.h"
 #include "lora.h"
 // #include "w25q64.h"
 
@@ -38,6 +39,11 @@
 #define LORA_M1 GPIO_NUM_15
 #define LORA_AUX GPIO_NUM_8
 #define LORA_UART UART_NUM_2
+
+// GPS
+#define GPS_TX GPIO_NUM_1
+#define GPS_RX GPIO_NUM_2
+#define GPS_UART UART_NUM_1
 
 // GPIOs
 #define BOOT_PIN GPIO_NUM_0
@@ -75,6 +81,7 @@ static QueueHandle_t telecommand_queue;
 
 static led_strip_handle_t led_dev;
 static lora_dev_t lora_dev;
+static gps_dev_t gps_dev;
 
 static adc_continuous_handle_t adc_cont_handle;
 static adc_cali_handle_t adc1_cali_handle;
@@ -83,8 +90,9 @@ enum class AbortCode : uint8_t {
     GPIO_INIT = 1,
     ADC_INIT,
     PWM_INIT,
-    W25QXX_INIT,
     LORA_INIT,
+    GPS_INIT,
+    W25QXX_INIT,
     PWM_RUNTIME,
 };
 
@@ -250,10 +258,15 @@ static void avionics_task(void *arg) {
             servo_set_angle(90.0f + 60.0f*flight_logic.output_cmd[1], LEDC_CHANNEL_0); // pitch
         }
 
-        // JOB 3 - (throttle cmd) - 10 Hz
+        // JOB 3 - (throttle cmd + read gps) - 10 Hz
         if (cicle_counter % 5 == 2) {
             // apply throttle cmd
             esc_set_pulse_us(1100+static_cast<uint32_t>(flight_logic.output_cmd[2]*900));
+
+            // GPS: read data
+            gps_update(&gps_dev);
+
+            // ESP_LOGI(TAG, "GPS lat: %d | lon: %d | sattelites: %u", lat_nmea, lon_nmea, satellites);
         }
 
         // JOB 4 - (battery monitor + logging) - 2 Hz
@@ -315,6 +328,9 @@ static void avionics_task(void *arg) {
             tm_payload.ut = flight_logic.ut;
             tm_payload.phase = flight_logic.get_phase();
             tm_payload.battery_voltage = battery_voltage;
+            tm_payload.lat_nmea = gps_dev.lat_nmea;
+            tm_payload.lon_nmea = gps_dev.lon_nmea;
+            tm_payload.satellites = gps_dev.satellites;
 
             xQueueOverwrite(telemetry_queue, &tm_payload);
         }
@@ -644,8 +660,8 @@ extern "C" void app_main(void) {
         lora_dev.uart_num = LORA_UART;
         AVIONICS_ERROR_CHECK(lora_init(&lora_dev), AbortCode::LORA_INIT, "LoRa failed to init");
         // AVIONICS_ERROR_CHECK(lora_set_power(&lora_dev, LORA_POWER_22_DBM), AbortCode::LORA_INIT, "LoRa failed to set power");
-        AVIONICS_ERROR_CHECK(lora_set_power(&lora_dev, LORA_POWER_17_DBM), AbortCode::LORA_INIT, "LoRa failed to set power");
-        // AVIONICS_ERROR_CHECK(lora_set_power(&lora_dev, LORA_POWER_13_DBM), AbortCode::LORA_INIT, "LoRa failed to set power");
+        // AVIONICS_ERROR_CHECK(lora_set_power(&lora_dev, LORA_POWER_17_DBM), AbortCode::LORA_INIT, "LoRa failed to set power");
+        AVIONICS_ERROR_CHECK(lora_set_power(&lora_dev, LORA_POWER_13_DBM), AbortCode::LORA_INIT, "LoRa failed to set power");
         AVIONICS_ERROR_CHECK(lora_set_packet_rssi(&lora_dev, false), AbortCode::LORA_INIT, "LoRa failed to set RSSI");
         AVIONICS_ERROR_CHECK(lora_set_address(&lora_dev, TMTC_ADDRESS), AbortCode::LORA_INIT, "LoRa failed to set address");
         AVIONICS_ERROR_CHECK(lora_set_channel(&lora_dev, TMTC_CHANNEL), AbortCode::LORA_INIT, "LoRa failed to set channel");
@@ -658,6 +674,17 @@ extern "C" void app_main(void) {
         AVIONICS_ERROR_CHECK(uart_flush(lora_dev.uart_num), AbortCode::LORA_INIT, "LoRa UART failed to flush");
 
         ESP_LOGI(TAG, "LoRa initialized");
+    }
+
+    // GPS initialization
+    {
+        AVIONICS_ERROR_CHECK(
+            gps_init_desc(&gps_dev, GPS_TX, GPS_RX, GPS_UART),
+            AbortCode::GPS_INIT,
+            "GPS failed to init"
+        );
+
+        ESP_LOGI(TAG, "GPS initialized");
     }
 
     // create tasks

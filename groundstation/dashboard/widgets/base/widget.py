@@ -8,7 +8,7 @@ class Widget(QWidget):
         self.persistent = persistent
         self.active = True
 
-        self.interval = interval # ms
+        self.interval = interval
 
         self._last_update = 0
 

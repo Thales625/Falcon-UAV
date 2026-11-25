@@ -9,13 +9,14 @@ if __name__ == "__main__":
     from widgets.graph import GraphWidget
     from widgets.status import StatusWidget
     from widgets.navball import NavballWidget
+    from widgets.gps import GpsWidget
     from widgets.controller import ControllerWidget
-    from widgets.controller_debugger import ControllerDebuggerWidget
     from widgets.teleconfig import TeleconfigWidget
 
     STATUS_INTERVAL     = 200e-3
     CONTROLLER_INTERVAL = 100e-3
     GRAPH_INTERVAL      = 400e-3
+    NAVBALL_INTERVAL    = 30e-3
 
     app = init()
 
@@ -39,7 +40,8 @@ if __name__ == "__main__":
                     "rssi": lambda val: f"RSSI: {val} dBm",
                     "ut": lambda val: f"Time: {val:.1f} s",
                     "phase": lambda val: f"Phase: {phase_by_value[val]}",
-                    "battery_voltage": lambda val: f"Battery: {val:.2f} V"
+                    "battery_voltage": lambda val: f"Battery: {val:.2f} V",
+                    "satellites": lambda val: f"Satellites: {val}",
                 },
                 interval=STATUS_INTERVAL
             )
@@ -47,6 +49,13 @@ if __name__ == "__main__":
 
         # middle col
         ([
+            GpsWidget(
+                "GPS",
+                window.store,
+                "lat_nmea", "lon_nmea",
+                "assets/maps/casa.tiff",
+                interval=0.3 # 500ms
+            ),
             GraphWidget(
                 "Battery",
                 window.store,
@@ -58,12 +67,12 @@ if __name__ == "__main__":
 
         # right col
         ([
-            # NavballWidget(
-            #     "Navball",
-            #     window.store,
-            #     "orientation[0]", "orientation[1]", "orientation[2]",
-            #     interval=STATUS_INTERVAL
-            # ),
+            NavballWidget(
+                "Navball",
+                window.store,
+                "orientation[0]", "orientation[1]", "orientation[2]",
+                interval=NAVBALL_INTERVAL
+            ),
             ControllerWidget(
                 "Controller",
                 window.telemetry_link,

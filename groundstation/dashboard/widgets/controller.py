@@ -1,15 +1,17 @@
 from PyQt6.QtWidgets import QVBoxLayout, QHBoxLayout, QPushButton
 from PyQt6.QtCore import Qt
 import struct
+from math import isnan
 
 from logger import Logger
 from telemetry_link import TelemetryLink
 from conn_toolbar import ConnToolbar
+from controller import Controller
 
 from .base.widget import Widget
 
 from .joystick import JoystickWidget
-from .thrust_lever import ThrustLeverWidget
+from .thruster import ThrusterWidget
 
 def encode_attitude_commands(roll: float, pitch: float) -> bytes:
     SCALE = 1 << 15
@@ -33,36 +35,32 @@ class ControllerWidget(Widget):
     def __init__(self, title, telemetry_link:TelemetryLink, **kwargs):
         super().__init__(title, **kwargs)
 
+        # sticks
+        self.joystick = JoystickWidget()
+        self.thruster = ThrusterWidget()
+
+        # link
         self.link = telemetry_link
         self.link.add_tc_callback(lambda: {
             "id": self.link.TC_ENUM["SET_TARGET_ANG_VEL"],
-            "param": encode_attitude_commands(roll=-self.roll_cmd, pitch=self.pitch_cmd)
+            "param": encode_attitude_commands(roll=-self.joystick.value[0], pitch=self.joystick.value[1])
         }, 0, "joystick", 7)
 
         self.link.add_tc_callback(lambda: {
             "id": self.link.TC_ENUM["SET_TARGET_THROTTLE"],
-            "param": self.throttle_cmd
-        }, 1/2, "throttle", 8)
+            "param": self.thruster.value
+        }, 350e-3, "throttle", 8)
 
-        # states
-        self.roll_cmd, self.pitch_cmd = 0., 0.
-        self.throttle_cmd = 0.
-        self.throttle_dirty = False
+        # serial port connection
+        self.controller = Controller()
 
         # layout
         layout = QVBoxLayout()
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
-        # sticks
-        self.joystick = JoystickWidget()
-        self.thrust_lever = ThrustLeverWidget()
-
-        self.joystick.moved.connect(self.on_ang_vel_stick)
-        self.thrust_lever.thrust.connect(self.on_throttle_lever)
-
         layout_sticks = QHBoxLayout()
         layout_sticks.addWidget(self.joystick)
-        layout_sticks.addWidget(self.thrust_lever)
+        layout_sticks.addWidget(self.thruster)
 
         layout.addLayout(layout_sticks)
 
@@ -111,7 +109,7 @@ class ControllerWidget(Widget):
         layout.addLayout(layout_buttons)
 
         # connection Toolbar
-        self.conn_toolbar = ConnToolbar(self.joystick.joy_comm.esp_serial)
+        self.conn_toolbar = ConnToolbar(self.controller)
         layout.addWidget(self.conn_toolbar, alignment=Qt.AlignmentFlag.AlignRight)
 
         self.setLayout(layout)
@@ -122,13 +120,20 @@ class ControllerWidget(Widget):
     def disarm_callback(self):
         self.link.add_telecommand(id=self.link.TC_ENUM["DISARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
 
-    def on_ang_vel_stick(self, x, y):
-        self.roll_cmd = float(x)
-        self.pitch_cmd = float(y)
-
-    def on_throttle_lever(self, throttle):
-        self.throttle_cmd = float(throttle)
-        self.throttle_dirty = True
-
     def tick(self):
-        self.joystick.tick()
+        if self.controller.connected:
+            thruster = self.controller.request_thruster()
+            if thruster is not None:
+                self.thruster.value_from_controller(thruster)
+
+            pos = self.controller.request_joystick()
+            if pos is not None and len(pos) == 2:
+                # invert axis
+                pos[0] = -pos[0]
+                pos[1] = -pos[1]
+
+                # validate range
+                if isnan(pos[0]) or pos[0] < -1.0 or pos[0] > 1.0: return
+                if isnan(pos[1]) or pos[1] < -1.0 or pos[1] > 1.0: return
+
+                self.joystick.value_from_controller(pos)

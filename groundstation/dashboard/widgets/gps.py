@@ -70,11 +70,10 @@ class GpsWidget(Widget):
         self.mapper = GeoMapper(tif_path)
 
         self.graph = pg.PlotWidget()
-        self.graph.setTitle(title)
         self.graph.setBackground("#121212")
 
-        self.graph.getAxis("bottom").setStyle(showValues=False)
-        self.graph.getAxis("left").setStyle(showValues=False)
+        self.graph.hideAxis("bottom")
+        self.graph.hideAxis("left")
 
         self.graph.setAspectLocked(True)
         self.graph.invertY(True)

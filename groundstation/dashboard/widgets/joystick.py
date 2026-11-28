@@ -8,6 +8,9 @@ from joystick import Joystick
 class JoystickWidget(QWidget):
     moved = pyqtSignal(float, float)
 
+    BASE_RADIUS = 70
+    STICK_RADIUS = 25
+
     def __init__(self):
         super().__init__()
 
@@ -17,10 +20,8 @@ class JoystickWidget(QWidget):
 
         # canvas
         self.stick_pos = QPointF(0, 0)
-        self.base_radius = 70
-        self.stick_radius = 25
 
-        self.setMinimumSize(180, 180)
+        self.setMinimumSize(100, 100)
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -31,12 +32,12 @@ class JoystickWidget(QWidget):
         # BASE
         painter.setPen(QPen(QColor("#555"), 3))
         painter.setBrush(QColor("#222"))
-        painter.drawEllipse(center, self.base_radius, self.base_radius)
+        painter.drawEllipse(center, self.BASE_RADIUS, self.BASE_RADIUS)
 
         # STICK
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor("#00AAFF"))
-        painter.drawEllipse(center + self.stick_pos, self.stick_radius, self.stick_radius)
+        painter.drawEllipse(center + self.stick_pos, self.STICK_RADIUS, self.STICK_RADIUS)
 
     def mouseMoveEvent(self, event):
         self._update_stick(event.position())
@@ -56,14 +57,14 @@ class JoystickWidget(QWidget):
         delta = pos - center
         dist = math.hypot(delta.x(), delta.y())
 
-        if dist > self.base_radius:
-            scale = self.base_radius / dist
+        if dist > self.BASE_RADIUS:
+            scale = self.BASE_RADIUS / dist
             delta = QPointF(delta.x() * scale, delta.y() * scale)
 
         self.stick_pos = delta
 
-        x = delta.x() / self.base_radius
-        y = delta.y() / self.base_radius
+        x = delta.x() / self.BASE_RADIUS
+        y = delta.y() / self.BASE_RADIUS
 
         self.moved.emit(x, y)
         self.update()
@@ -81,6 +82,6 @@ class JoystickWidget(QWidget):
                 if math.isnan(pos[0]) or pos[0] < -1.0 or pos[0] > 1.0: return
                 if math.isnan(pos[1]) or pos[1] < -1.0 or pos[1] > 1.0: return
 
-                self.stick_pos = QPointF(pos[0]*self.base_radius, pos[1]*self.base_radius)
+                self.stick_pos = QPointF(pos[0]*self.BASE_RADIUS, pos[1]*cls.BASE_RADIUS)
                 self.moved.emit(pos[0], pos[1])
                 self.update()

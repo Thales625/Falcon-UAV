@@ -7,6 +7,7 @@ from traceback import print_exc
 
 from logger import Logger
 from lora_serial import LoRaSerial
+from widgets.packet_timeline import PacketType, PacketDirection
 
 from parser import parse_telemetry_header, parse_telecommand_header, parse_teleconfig_header, get_variable
 
@@ -17,6 +18,9 @@ class TelemetryLink:
 
         self.tc_sequence = 0
         self.tc_callbacks = []
+        self.pause_tc_callback = False
+
+        self.comm_callbacks = []
 
         self.thread: threading.Thread | None = None
 
@@ -80,7 +84,11 @@ class TelemetryLink:
         self.wdt_last_packet = monotonic()
 
     @property
-    def watchdog_timer(self):
+    def running(self):
+        return self.lora_serial.connected and self.lora_serial.running
+
+    @property
+    def watchdog_safe_time(self):
         return self.window_time * 2
 
     @staticmethod
@@ -130,6 +138,9 @@ class TelemetryLink:
 
         # sort by priority
         self.tc_callbacks.sort(key=lambda item: item["priority"], reverse=True)
+
+    def add_comm_callback(self, callback_func):
+        self.comm_callbacks.append(callback_func)
 
     def transmit_TCFG(self, id, param):
         self.tcfg_tx_packet["id"] = id
@@ -192,7 +203,11 @@ class TelemetryLink:
 
                         # validate checksum
                         if packet["checksum"] == self.crc16(crc_data):
-                            print(f"Receive TCFG id={packet['id']} | param={packet['param']}")
+                            # print(f"Receive TCFG id={packet['id']} | param={packet['param']}")
+
+                            # comm callbacks (rx tcfg)
+                            for comm_callback in self.comm_callbacks:
+                                comm_callback(id=packet["id"], direction=PacketDirection.RX, type=PacketType.TELECONFIG, time=now)
 
                             # process teleconfig
                             if packet["id"] == self.TCFG_ENUM["SET_W"]:
@@ -204,7 +219,7 @@ class TelemetryLink:
                             self.wdt_last_packet = now
                         else:
                             Logger.warning("TELECONFIG CHECKSUM UNMATCH")
-                    elif tm_magic_index != -1: # PROCESS TELECOMMAND
+                    elif tm_magic_index != -1: # PROCESS TELEMETRY
                         del rx_buffer[:tm_magic_index] # discard bytes before magic
 
                         # expected packet size, including optional rssi
@@ -230,6 +245,10 @@ class TelemetryLink:
                         if packet["checksum"] == self.crc16(crc_data):
                             del packet["magic"] # remove magic from packet
                             del packet["checksum"] # remove checksum from packet
+
+                            # comm callbacks (rx telemetry)
+                            for comm_callback in self.comm_callbacks:
+                                comm_callback(id=0, direction=PacketDirection.RX, type=PacketType.TELEMETRY, time=now)
 
                             if self.HAS_RSSI: packet["rssi"] = raw_packet[-1] - 256 # convert rssi
                             self.wdt_last_packet = now # update watchdog
@@ -263,7 +282,7 @@ class TelemetryLink:
 
                     transmit_window_pending = False
 
-                    print(f"I ({monotonic()*1000:.0f}) TM: {rtt*1000:.0f}")
+                    # print(f"I ({monotonic()*1000:.0f}) TM: {rtt*1000:.0f}")
 
                 # TRANSMIT
                 now = monotonic()
@@ -308,23 +327,32 @@ class TelemetryLink:
                             values[self.TCFG_PACKET_FIELDS.index("checksum")] = calculated_crc
                             packet = struct.pack(self.TCFG_PACKET_FORMAT, *values)
 
-                            print(f"Transmit TCFG id={self.tcfg_tx_packet['id']} | param={self.tcfg_tx_packet['param']}")
+                            # comm callbacks
+                            for comm_callback in self.comm_callbacks:
+                                comm_callback(id=self.tcfg_tx_packet["id"], direction=PacketDirection.TX, type=PacketType.TELECONFIG, time=now)
+
+                            # print(f"Transmit TCFG id={self.tcfg_tx_packet['id']} | param={self.tcfg_tx_packet['param']}")
                         else: # transmit telecommand
                             tc = None
                             try:
                                 # get tc from queue
                                 priority, sequence, tc = self.telecommand_queue.get_nowait()
                             except queue.Empty:
-                                # get tc from callbacks
-                                for callback in self.tc_callbacks:
-                                    if now > callback["last_run"] + callback["target_interval"]:
-                                        tc = callback["func"]()
-                                        callback["interval"] = now - callback["last_run"]
-                                        callback["last_run"] = now
-                                        break
+                                if not self.pause_tc_callback:
+                                    # get tc from callbacks
+                                    for callback in self.tc_callbacks:
+                                        if now > callback["last_run"] + callback["target_interval"]:
+                                            tc = callback["func"]()
+                                            callback["interval"] = now - callback["last_run"]
+                                            callback["last_run"] = now
+                                            break
 
                             if tc is not None:
-                                print(f"I ({monotonic()*1000:.0f}) TC: id={tc['id']}")
+                                # print(f"I ({monotonic()*1000:.0f}) TC: id={tc['id']}")
+
+                                # comm callbacks
+                                for comm_callback in self.comm_callbacks:
+                                    comm_callback(id=tc["id"], direction=PacketDirection.TX, type=PacketType.TELECOMMAND, time=now)
 
                                 # treat TC packet
                                 values = []

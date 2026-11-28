@@ -12,7 +12,7 @@ from conn_toolbar import ConnToolbar
 from widgets.base.manager import WidgetManager
 
 class MainWindow(QMainWindow):
-    def __init__(self, title):
+    def __init__(self, title, width=1024, height=768):
         super().__init__()
 
         # --- telemetry link ---
@@ -33,7 +33,7 @@ class MainWindow(QMainWindow):
 
         # --- toolbar ---
         self.conn_toolbar = ConnToolbar(self.telemetry_link.lora_serial)
-        self.conn_toolbar.set_connect_callback(lambda: self.store.clear())
+        self.conn_toolbar.set_connect_callback(lambda: (self.store.clear(), setattr(self.telemetry_link, "wdt_last_packet", monotonic())))
         self.addToolBar(self.conn_toolbar)
 
         # --- window ---
@@ -41,7 +41,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(None)
 
         self.setWindowTitle(title)
-        self.resize(1024, 768)
+        self.resize(width, height)
 
     def register_widget(self, widget):
         self.widget_manager.register(widget)

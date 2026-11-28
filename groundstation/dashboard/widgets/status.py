@@ -39,21 +39,9 @@ class StatusWidget(Widget):
 
         layout.addStretch()
 
-        self.wdt_label = QLabel()
-        self.wdt_label.setText("WDT: -- s")
-        layout.addWidget(self.wdt_label)
-
         self.setLayout(layout)
 
     def tick(self):
-        # update wdt
-        time_without_signal = self._last_update - self.link.wdt_last_packet
-        self.wdt_label.setText(f"WDT: {time_without_signal:.1f} s")
-        if time_without_signal >= self.link.watchdog_timer:
-            self.wdt_label.setStyleSheet("font-size: 22px; font-weight: bold; color: #c62828;")
-        else:
-            self.wdt_label.setStyleSheet("font-size: 22px; font-weight: bold; color: white;")
-
         # update labels
         for lbl in self.labels:
             latest_value = self.store.get(lbl.signal_key, -1)

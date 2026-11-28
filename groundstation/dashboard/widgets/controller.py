@@ -53,11 +53,44 @@ class ControllerWidget(Widget):
         layout = QVBoxLayout()
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
-        self.arm_button = QPushButton("DISARMED")
-        self.arm_button.setCheckable(True)
-        self.arm_button.setMinimumHeight(60)
+        # sticks
+        self.joystick = JoystickWidget()
+        self.thrust_lever = ThrustLeverWidget()
+
+        self.joystick.moved.connect(self.on_ang_vel_stick)
+        self.thrust_lever.thrust.connect(self.on_throttle_lever)
+
+        layout_sticks = QHBoxLayout()
+        layout_sticks.addWidget(self.joystick)
+        layout_sticks.addWidget(self.thrust_lever)
+
+        layout.addLayout(layout_sticks)
+
+        # ARM/DISARM buttons
+        layout_buttons = QHBoxLayout()
+
+        self.arm_button = QPushButton("ARM")
+        self.arm_button.setMinimumHeight(50)
         self.arm_button.setMinimumWidth(170)
         self.arm_button.setStyleSheet("""
+            QPushButton {
+                background-color: #006600;
+                color: white;
+                font-size: 22px;
+                font-weight: bold;
+                border: 3px solid #00ff66;
+                border-radius: 10px;
+                padding: 10px;
+            }
+            QPushButton:hover { border: 3px solid #ffffff; }
+            QPushButton:pressed { border: 5px solid #44ff44; }
+        """)
+        self.arm_button.clicked.connect(self.arm_callback)
+
+        self.disarm_button = QPushButton("DISARM")
+        self.disarm_button.setMinimumHeight(50)
+        self.disarm_button.setMinimumWidth(170)
+        self.disarm_button.setStyleSheet("""
             QPushButton {
                 background-color: #500000;
                 color: white;
@@ -67,49 +100,27 @@ class ControllerWidget(Widget):
                 border-radius: 10px;
                 padding: 10px;
             }
-            QPushButton:hover { border: 3px solid #ff4444; }
-            QPushButton:checked {
-                background-color: #006600;
-                border: 3px solid #00ff66;
-                color: white;
-            }
+            QPushButton:hover { border: 3px solid #ffffff; }
+            QPushButton:pressed { border: 5px solid #ff4444; }
         """)
+        self.disarm_button.clicked.connect(self.disarm_callback)
 
-        self.arm_button.toggled.connect(self.set_arm)
+        layout_buttons.addWidget(self.arm_button)
+        layout_buttons.addWidget(self.disarm_button)
 
-        layout.addWidget(self.arm_button, alignment=Qt.AlignmentFlag.AlignHCenter)
+        layout.addLayout(layout_buttons)
 
-        # layout.addStretch()
-
-        # sticks
-        self.joystick = JoystickWidget()
-        self.thrust_lever = ThrustLeverWidget()
-
-        self.joystick.moved.connect(self.on_ang_vel_stick)
-        self.thrust_lever.thrust.connect(self.on_throttle_lever)
-
-        sticks = QHBoxLayout()
-        sticks.addWidget(self.joystick)
-        sticks.addStretch()
-        sticks.addWidget(self.thrust_lever)
-
-        layout.addLayout(sticks)
-
-        # Connection Toolbar
+        # connection Toolbar
         self.conn_toolbar = ConnToolbar(self.joystick.joy_comm.esp_serial)
-        # layout.addStretch()
-        layout.addWidget(self.conn_toolbar)
+        layout.addWidget(self.conn_toolbar, alignment=Qt.AlignmentFlag.AlignRight)
 
-        # apply layout
         self.setLayout(layout)
 
-    def set_arm(self, state):
-        if state: # arm
-            self.link.add_telecommand(id=self.link.TC_ENUM["ARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
-        else: # disarm
-            self.link.add_telecommand(id=self.link.TC_ENUM["DISARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
+    def arm_callback(self):
+        self.link.add_telecommand(id=self.link.TC_ENUM["ARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
 
-        self.arm_button.setText("ARMED" if state else "DISARMED")
+    def disarm_callback(self):
+        self.link.add_telecommand(id=self.link.TC_ENUM["DISARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
 
     def on_ang_vel_stick(self, x, y):
         self.roll_cmd = float(x)

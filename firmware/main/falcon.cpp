@@ -265,8 +265,6 @@ static void avionics_task(void *arg) {
 
             // GPS: read data
             gps_update(&gps_dev);
-
-            // ESP_LOGI(TAG, "GPS lat: %d | lon: %d | sattelites: %u", lat_nmea, lon_nmea, satellites);
         }
 
         // JOB 4 - (battery monitor + logging) - 2 Hz

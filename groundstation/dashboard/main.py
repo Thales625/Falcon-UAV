@@ -11,12 +11,13 @@ if __name__ == "__main__":
     from widgets.navball import NavballWidget
     from widgets.gps import GpsWidget
     from widgets.controller import ControllerWidget
-    from widgets.teleconfig import TeleconfigWidget
+    from widgets.tele import TeleWidget
 
+    COMM_INTERVAL       = 100e-3
     STATUS_INTERVAL     = 200e-3
     CONTROLLER_INTERVAL = 100e-3
     GRAPH_INTERVAL      = 400e-3
-    NAVBALL_INTERVAL    = 30e-3
+    NAVBALL_INTERVAL    = 50e-3
 
     app = init()
 
@@ -44,8 +45,13 @@ if __name__ == "__main__":
                     "satellites": lambda val: f"Satellites: {val}",
                 },
                 interval=STATUS_INTERVAL
+            ),
+            TeleWidget(
+                "Comms",
+                window.telemetry_link,
+                interval=COMM_INTERVAL
             )
-        ], 100),
+        ], 200),
 
         # middle col
         ([
@@ -53,6 +59,7 @@ if __name__ == "__main__":
                 "GPS",
                 window.store,
                 "lat_nmea", "lon_nmea",
+                # "assets/maps/anglo.tiff",
                 "assets/maps/casa.tiff",
                 interval=0.3 # 500ms
             ),
@@ -77,16 +84,7 @@ if __name__ == "__main__":
                 "Controller",
                 window.telemetry_link,
                 interval=CONTROLLER_INTERVAL
-            ),
-            TeleconfigWidget(
-                "Teleconfig",
-                window.telemetry_link,
             )
-
-            # ControllerDebuggerWidget(
-            #     "Controller Debugger",
-            #     window.telemetry_link,
-            # )
         ], 400)
     ]
 

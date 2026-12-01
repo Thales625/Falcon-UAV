@@ -67,7 +67,7 @@
 #define PWM_MAX_DUTY ((1U << 14) - 1)
 
 // WDT TELEMETRY
-#define MAX_WDT 7000
+#define MAX_WDT 3000
 
 static const char* TAG = "avionics";
 
@@ -155,7 +155,7 @@ static void decode_attitude_cmd(int32_t param, float& pitch, float& roll) {
 }
 
 static float read_battery_voltage(void) {
-    constexpr float BAT_R1 = 100000.0f;
+    constexpr float BAT_R1 = 200000.0f;
     constexpr float BAT_R2 = 47000.0f;
     constexpr float BAT_MULTIPLIER = ((BAT_R1 + BAT_R2) / BAT_R2) / 1000.0f;
 
@@ -221,7 +221,7 @@ static void servo_set_angle(float angle_deg, ledc_channel_t channel) {
 
 static void avionics_task(void *arg) {
     // battery monitor
-    float battery_voltage = 0.0f;
+    float battery_voltage = read_battery_voltage();
 
     // flight logic
     FlightLogic flight_logic;
@@ -253,9 +253,9 @@ static void avionics_task(void *arg) {
 
         // JOB 2 - (apply commands) - 16.6 Hz
         if (cicle_counter % 3 == 1) {
-            servo_set_angle(90.0f + 35.0f*flight_logic.output_cmd[0], LEDC_CHANNEL_2); // roll (right wing)
-            servo_set_angle(90.0f + 35.0f*flight_logic.output_cmd[0], LEDC_CHANNEL_1); // roll  (left wing)
-            servo_set_angle(90.0f + 60.0f*flight_logic.output_cmd[1], LEDC_CHANNEL_0); // pitch
+            servo_set_angle(90.0f + 25.0f*flight_logic.output_cmd[0], LEDC_CHANNEL_0); // roll (right wing)
+            servo_set_angle(90.0f + 25.0f*flight_logic.output_cmd[0], LEDC_CHANNEL_1); // roll  (left wing)
+            servo_set_angle(90.0f + 40.0f*flight_logic.output_cmd[1], LEDC_CHANNEL_2); // pitch
         }
 
         // JOB 3 - (throttle cmd + read gps) - 10 Hz
@@ -267,7 +267,7 @@ static void avionics_task(void *arg) {
             gps_update(&gps_dev);
         }
 
-        // JOB 4 - (battery monitor + logging) - 2 Hz
+        // JOB 4 - (TC WDT + logging) - 2 Hz
         if (cicle_counter % 25 == 3) {
             // detect TC WDT
             if (flight_logic.is_armed() && flight_logic.ut - tc_last_time > MAX_WDT) {
@@ -278,13 +278,10 @@ static void avionics_task(void *arg) {
             // ESP_LOGI(TAG, "ut: %d | roll: %.2f | pitch: %.2f | throttle: %.2f", flight_logic.ut, flight_logic.output_cmd[0], flight_logic.output_cmd[1], flight_logic.output_cmd[2]);
         }
 
-        // JOB 5 - (TC WDT) - 1 Hz
+        // JOB 5 - (battery monitor) - 1 Hz
         if (cicle_counter % 50 == 4) {
             // read battery level
-            float new_bat_voltage = read_battery_voltage();
-            if (new_bat_voltage > 0.0f) {
-                battery_voltage = 0.9f * battery_voltage + 0.1f * new_bat_voltage;
-            }
+            battery_voltage = read_battery_voltage();
         }
 
         if (++cicle_counter >= 100) cicle_counter = 0;

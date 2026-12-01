@@ -39,8 +39,16 @@ class LoRaSerial(SerialPort):
             else:
                 Logger.warning(f"Baudrate {baudrate} not found in lora header, using {self.operation_baudrate}")
 
-        self.lora_subpacket = subpacket
+        '''
+        POWER
+        22 dBm = 0x00
+        17 dBm = 0x01
+        13 dBm = 0x02
+        10 dBm = 0x03
+        '''
+
         self.lora_power = power
+        self.lora_subpacket = subpacket
 
         self.running = False
 

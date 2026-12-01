@@ -43,7 +43,7 @@ class ControllerWidget(Widget):
         self.link = telemetry_link
         self.link.add_tc_callback(lambda: {
             "id": self.link.TC_ENUM["SET_TARGET_ANG_VEL"],
-            "param": encode_attitude_commands(roll=-self.joystick.value[0], pitch=self.joystick.value[1])
+            "param": encode_attitude_commands(roll=-self.joystick.value[0], pitch=-self.joystick.value[1])
         }, 0, "joystick", 7)
 
         self.link.add_tc_callback(lambda: {
@@ -122,18 +122,19 @@ class ControllerWidget(Widget):
 
     def tick(self):
         if self.controller.connected:
-            thruster = self.controller.request_thruster()
-            if thruster is not None:
-                self.thruster.value_from_controller(thruster)
+            data = self.controller.request_package()
 
-            pos = self.controller.request_joystick()
-            if pos is not None and len(pos) == 2:
-                # invert axis
-                pos[0] = -pos[0]
-                pos[1] = -pos[1]
+            if data is not None and len(data) == 3:
+                joy_x, joy_y, thruster = data
 
-                # validate range
-                if isnan(pos[0]) or pos[0] < -1.0 or pos[0] > 1.0: return
-                if isnan(pos[1]) or pos[1] < -1.0 or pos[1] > 1.0: return
+                # validate and apply thruster
+                if not isnan(thruster):
+                    self.thruster.value_from_controller(thruster)
 
-                self.joystick.value_from_controller(pos)
+                # invert joy axis
+                joy_x = -joy_x
+                joy_y = -joy_y
+
+                # validate and apply
+                if not isnan(joy_x) and not isnan(joy_y):
+                    self.joystick.value_from_controller(joy_x, joy_y)

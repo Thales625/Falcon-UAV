@@ -83,10 +83,10 @@ class JoystickWidget(QWidget):
     def value(self) -> tuple[float, float]:
         return self.canvas.value
 
-    def value_from_controller(self, value:tuple[float, float]):
+    def value_from_controller(self, x:float, y:float):
         if self.enable_controller and not self.canvas.using_mouse:
-            self.canvas.value = (value[0], value[1])
-            self.canvas.stick_pos = QPointF(value[0]*self.canvas.BASE_RADIUS, value[1]*self.canvas.BASE_RADIUS)
+            self.canvas.value = (x, y)
+            self.canvas.stick_pos = QPointF(x*self.canvas.BASE_RADIUS, y*self.canvas.BASE_RADIUS)
             self.canvas.update()
 
     def set_enable_controller(self, checked:bool):

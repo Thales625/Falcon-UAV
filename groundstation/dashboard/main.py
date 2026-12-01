@@ -13,11 +13,11 @@ if __name__ == "__main__":
     from widgets.controller import ControllerWidget
     from widgets.tele import TeleWidget
 
-    COMM_INTERVAL       = 100e-3
+    COMM_INTERVAL       = 30e-3
     STATUS_INTERVAL     = 200e-3
     CONTROLLER_INTERVAL = 100e-3
     GRAPH_INTERVAL      = 400e-3
-    NAVBALL_INTERVAL    = 50e-3
+    NAVBALL_INTERVAL    = 100e-3
 
     app = init()
 
@@ -61,6 +61,7 @@ if __name__ == "__main__":
                 "lat_nmea", "lon_nmea",
                 # "assets/maps/anglo.tiff",
                 "assets/maps/casa.tiff",
+                # "assets/maps/fazendinha.tiff",
                 interval=0.3 # 500ms
             ),
             GraphWidget(
@@ -74,12 +75,12 @@ if __name__ == "__main__":
 
         # right col
         ([
-            NavballWidget(
-                "Navball",
-                window.store,
-                "orientation[0]", "orientation[1]", "orientation[2]",
-                interval=NAVBALL_INTERVAL
-            ),
+            # NavballWidget(
+            #     "Navball",
+            #     window.store,
+            #     "orientation[0]", "orientation[1]", "orientation[2]",
+            #     interval=NAVBALL_INTERVAL
+            # ),
             ControllerWidget(
                 "Controller",
                 window.telemetry_link,

@@ -1,14 +1,15 @@
 from PyQt6.QtWidgets import QToolBar, QLabel, QComboBox, QPushButton, QMessageBox
 
+from serial_port import SerialPort
 from logger import Logger
 
 class ConnToolbar(QToolBar):
-    def __init__(self, telemetry_store, telemetry_link, title="Serial Connection"):
+    def __init__(self, serial_port:SerialPort, title="Serial Connection"):
         super().__init__(title)
 
-        self.title = title
-        self.telemetry_link = telemetry_link
-        self.telemetry_store = telemetry_store
+        self.serial_port = serial_port
+        self.connect_callback = lambda: None
+        self.disconnect_callback = lambda: None
 
         self.setMovable(False)
 
@@ -28,11 +29,17 @@ class ConnToolbar(QToolBar):
 
         self.refresh_ports()
 
+    def set_connect_callback(self, callback_func):
+        self.connect_callback = callback_func
+
+    def set_disconnect_callback(self, callback_func):
+        self.disconnect_callback = callback_func
+
     def refresh_ports(self):
         self.btn_refresh.setEnabled(True)
         self.combo_ports.clear()
 
-        ports = self.telemetry_link.get_available_ports()
+        ports = SerialPort.get_available_ports()
 
         if ports: # ports found
             self.combo_ports.addItems(ports)
@@ -47,9 +54,9 @@ class ConnToolbar(QToolBar):
             self.btn_connect.setStyleSheet("background-color: #696969; color: white; font-weight: bold;")
 
     def toggle_connection(self):
-        if not self.telemetry_link.is_running:
+        if not self.serial_port.connected:
             selected_port = self.combo_ports.currentText()
-            success, msg = self.telemetry_link.connect(selected_port)
+            success, msg = self.serial_port.connect(selected_port)
 
             if success:
                 self.btn_connect.setText("Disconnect")
@@ -57,17 +64,18 @@ class ConnToolbar(QToolBar):
                 self.combo_ports.setEnabled(False)
                 self.btn_refresh.setEnabled(False)
 
-                # clear stored data
-                self.telemetry_store.clear()
+                self.connect_callback()
             else:
                 QMessageBox.critical(self, "Connection Error", msg)
+                self.refresh_ports()
         else:
-            self.telemetry_link.disconnect()
+            self.serial_port.disconnect()
             self.refresh_ports()
+            self.disconnect_callback()
 
     def tick(self):
-        if self.btn_connect.text() == "Disconnect" and not self.telemetry_link.is_running:
-            self.telemetry_link.disconnect()
+        if self.btn_connect.text() == "Disconnect" and not self.serial_port.connected:
+            self.serial_port.disconnect()
             self.refresh_ports()
             Logger.warning("USB connection was lost.")
             QMessageBox.critical(self, "Disconnect", "USB connection was lost.")

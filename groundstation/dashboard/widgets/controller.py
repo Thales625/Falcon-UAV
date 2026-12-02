@@ -1,14 +1,17 @@
 from PyQt6.QtWidgets import QVBoxLayout, QHBoxLayout, QPushButton
 from PyQt6.QtCore import Qt
 import struct
+from math import isnan
 
 from logger import Logger
 from telemetry_link import TelemetryLink
+from conn_toolbar import ConnToolbar
+from controller import Controller
 
 from .base.widget import Widget
 
 from .joystick import JoystickWidget
-from .thrust_lever import ThrustLeverWidget
+from .thruster import ThrusterWidget
 
 def encode_attitude_commands(roll: float, pitch: float) -> bytes:
     SCALE = 1 << 15
@@ -32,31 +35,60 @@ class ControllerWidget(Widget):
     def __init__(self, title, telemetry_link:TelemetryLink, **kwargs):
         super().__init__(title, **kwargs)
 
+        # sticks
+        self.joystick = JoystickWidget()
+        self.thruster = ThrusterWidget()
+
+        # link
         self.link = telemetry_link
         self.link.add_tc_callback(lambda: {
             "id": self.link.TC_ENUM["SET_TARGET_ANG_VEL"],
-            "param": encode_attitude_commands(roll=-self.roll_cmd, pitch=self.pitch_cmd)
+            "param": encode_attitude_commands(roll=-self.joystick.value[0], pitch=-self.joystick.value[1])
         }, 0, "joystick", 7)
 
         self.link.add_tc_callback(lambda: {
             "id": self.link.TC_ENUM["SET_TARGET_THROTTLE"],
-            "param": self.throttle_cmd
-        }, 1/2, "throttle", 8)
+            "param": self.thruster.value
+        }, 350e-3, "throttle", 8)
 
-        # states
-        self.roll_cmd, self.pitch_cmd = 0., 0.
-        self.throttle_cmd = 0.
-        self.throttle_dirty = False
+        # serial port connection
+        self.controller = Controller()
 
         # layout
         layout = QVBoxLayout()
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
-        self.arm_button = QPushButton("DISARMED")
-        self.arm_button.setCheckable(True)
-        self.arm_button.setMinimumHeight(60)
+        layout_sticks = QHBoxLayout()
+        layout_sticks.addWidget(self.joystick)
+        layout_sticks.addWidget(self.thruster)
+
+        layout.addLayout(layout_sticks)
+
+        # ARM/DISARM buttons
+        layout_buttons = QHBoxLayout()
+
+        self.arm_button = QPushButton("ARM")
+        self.arm_button.setMinimumHeight(50)
         self.arm_button.setMinimumWidth(170)
         self.arm_button.setStyleSheet("""
+            QPushButton {
+                background-color: #006600;
+                color: white;
+                font-size: 22px;
+                font-weight: bold;
+                border: 3px solid #00ff66;
+                border-radius: 10px;
+                padding: 10px;
+            }
+            QPushButton:hover { border: 3px solid #ffffff; }
+            QPushButton:pressed { border: 5px solid #44ff44; }
+        """)
+        self.arm_button.clicked.connect(self.arm_callback)
+
+        self.disarm_button = QPushButton("DISARM")
+        self.disarm_button.setMinimumHeight(50)
+        self.disarm_button.setMinimumWidth(170)
+        self.disarm_button.setStyleSheet("""
             QPushButton {
                 background-color: #500000;
                 color: white;
@@ -66,53 +98,43 @@ class ControllerWidget(Widget):
                 border-radius: 10px;
                 padding: 10px;
             }
-            QPushButton:hover { border: 3px solid #ff4444; }
-            QPushButton:checked {
-                background-color: #006600;
-                border: 3px solid #00ff66;
-                color: white;
-            }
+            QPushButton:hover { border: 3px solid #ffffff; }
+            QPushButton:pressed { border: 5px solid #ff4444; }
         """)
+        self.disarm_button.clicked.connect(self.disarm_callback)
 
-        self.arm_button.toggled.connect(self.set_arm)
+        layout_buttons.addWidget(self.arm_button)
+        layout_buttons.addWidget(self.disarm_button)
 
-        layout.addWidget(self.arm_button, alignment=Qt.AlignmentFlag.AlignHCenter)
+        layout.addLayout(layout_buttons)
 
-        layout.addStretch()
+        # connection Toolbar
+        self.conn_toolbar = ConnToolbar(self.controller)
+        layout.addWidget(self.conn_toolbar, alignment=Qt.AlignmentFlag.AlignRight)
 
-        # sticks
-        sticks = QHBoxLayout()
-        self.joystick = JoystickWidget()
-        self.thrust_lever = ThrustLeverWidget()
-
-        self.joystick.moved.connect(self.on_ang_vel_stick)
-        self.thrust_lever.thrust.connect(self.on_throttle_lever)
-
-        sticks.addWidget(self.joystick)
-        sticks.addStretch()
-        sticks.addWidget(self.thrust_lever)
-
-        layout.addLayout(sticks)
-        layout.addStretch()
-
-        # apply layout
         self.setLayout(layout)
 
-    def set_arm(self, state):
-        if state: # arm
-            self.link.transmit(id=self.link.TC_ENUM["ARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
-        else: # disarm
-            self.link.transmit(id=self.link.TC_ENUM["DISARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
+    def arm_callback(self):
+        self.link.add_telecommand(id=self.link.TC_ENUM["ARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
 
-        self.arm_button.setText("ARMED" if state else "DISARMED")
-
-    def on_ang_vel_stick(self, x, y):
-        self.roll_cmd = float(x)
-        self.pitch_cmd = float(y)
-
-    def on_throttle_lever(self, throttle):
-        self.throttle_cmd = float(throttle)
-        self.throttle_dirty = True
+    def disarm_callback(self):
+        self.link.add_telecommand(id=self.link.TC_ENUM["DISARM"], param=self.link.TC_MAGIC_BYTES, priority=10)
 
     def tick(self):
-        self.joystick.tick()
+        if self.controller.connected:
+            data = self.controller.request_package()
+
+            if data is not None and len(data) == 3:
+                joy_x, joy_y, thruster = data
+
+                # validate and apply thruster
+                if not isnan(thruster):
+                    self.thruster.value_from_controller(thruster)
+
+                # invert joy axis
+                joy_x = -joy_x
+                joy_y = -joy_y
+
+                # validate and apply
+                if not isnan(joy_x) and not isnan(joy_y):
+                    self.joystick.value_from_controller(joy_x, joy_y)

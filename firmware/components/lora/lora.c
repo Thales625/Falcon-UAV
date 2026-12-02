@@ -1,14 +1,18 @@
 #include "freertos/FreeRTOS.h" // IWYU pragma: keep
 #include "freertos/task.h"
-#include "esp_log.h"
+#include "driver/gpio.h"
+#include "hal/gpio_types.h"
+#include <string.h>
 
 #include "lora.h"
+
+#define LORA_MAX_REG_LEN 8
 
 static bool lora_wait_aux(lora_dev_t *dev, TickType_t timeout) {
     TickType_t start = xTaskGetTickCount();
 
     while (gpio_get_level(dev->aux_pin) == 0) {
-        if ((xTaskGetTickCount() - start) > timeout) {
+        if ((xTaskGetTickCount() - start) >= timeout) {
             return false;
         }
 
@@ -19,29 +23,132 @@ static bool lora_wait_aux(lora_dev_t *dev, TickType_t timeout) {
 }
 
 static esp_err_t lora_enter_config_mode(lora_dev_t *dev) {
+    if (!lora_wait_aux(dev, pdMS_TO_TICKS(2000))) {
+        return ESP_FAIL;
+    }
+
+    vTaskDelay(pdMS_TO_TICKS(5));
+
     gpio_set_level(dev->m0_pin, 1);
     gpio_set_level(dev->m1_pin, 1);
-    vTaskDelay(pdMS_TO_TICKS(100));
+
+    vTaskDelay(pdMS_TO_TICKS(50));
     if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
+    vTaskDelay(pdMS_TO_TICKS(5));
+
     uart_flush_input(dev->uart_num);
-    vTaskDelay(pdMS_TO_TICKS(20));
+
     return ESP_OK;
 }
 
 static esp_err_t lora_exit_config_mode(lora_dev_t *dev) {
     gpio_set_level(dev->m0_pin, 0);
     gpio_set_level(dev->m1_pin, 0);
+
     vTaskDelay(pdMS_TO_TICKS(100));
     if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
     vTaskDelay(pdMS_TO_TICKS(20));
+
+    uart_flush_input(dev->uart_num);
+
     return ESP_OK;
+}
+
+static esp_err_t lora_read_regs(lora_dev_t *dev, uint8_t reg_addr, uint8_t *out_data, uint8_t len) {
+    if (len == 0 || len > LORA_MAX_REG_LEN || out_data == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    uart_flush_input(dev->uart_num);
+
+    uint8_t cmd[3] = {0xC1, reg_addr, len};
+    if (uart_write_bytes(dev->uart_num, cmd, sizeof(cmd)) != sizeof(cmd)) {
+        return ESP_FAIL;
+    }
+    if (uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100)) != ESP_OK) {
+        return ESP_FAIL;
+    }
+
+    vTaskDelay(pdMS_TO_TICKS(20));
+    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) {
+        return ESP_FAIL;
+    }
+
+    uint8_t response[3 + LORA_MAX_REG_LEN] = {0};
+    int expected_len = 3 + len;
+    int rx_len = uart_read_bytes(dev->uart_num, response, expected_len, pdMS_TO_TICKS(500));
+
+    if (rx_len != expected_len || response[0] != 0xC1 || response[1] != reg_addr || response[2] != len) {
+        return ESP_FAIL;
+    }
+
+    memcpy(out_data, &response[3], len);
+
+    return ESP_OK;
+}
+
+static esp_err_t lora_write_regs(lora_dev_t *dev, uint8_t reg_addr, const uint8_t *data, uint8_t len) {
+    if (len == 0 || len > LORA_MAX_REG_LEN || data == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    uart_flush_input(dev->uart_num);
+
+    uint8_t cmd[3 + LORA_MAX_REG_LEN] = {0xC2, reg_addr, len};
+    memcpy(&cmd[3], data, len);
+
+    int total_len = 3 + len;
+    if (uart_write_bytes(dev->uart_num, cmd, total_len) != total_len) {
+        return ESP_FAIL;
+    }
+    if (uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100)) != ESP_OK) {
+        return ESP_FAIL;
+    }
+
+    vTaskDelay(pdMS_TO_TICKS(20));
+    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) {
+        return ESP_FAIL;
+    }
+
+    // Valida o eco retornado pelo E220: [0xC1, reg_addr, len, data...]
+    uint8_t response[3 + LORA_MAX_REG_LEN] = {0};
+    int rx_len = uart_read_bytes(dev->uart_num, response, total_len, pdMS_TO_TICKS(500));
+
+    if (rx_len != total_len ||
+        response[0] != 0xC1 ||
+        response[1] != reg_addr ||
+        response[2] != len ||
+        memcmp(&response[3], data, len) != 0) {
+        return ESP_FAIL;
+    }
+
+    return ESP_OK;
+}
+
+static esp_err_t lora_update_reg_bits(lora_dev_t *dev, uint8_t reg_addr, uint8_t mask, uint8_t value) {
+    if (dev == NULL) return ESP_ERR_INVALID_ARG;
+
+    if (lora_enter_config_mode(dev) != ESP_OK) return ESP_FAIL;
+
+    uint8_t reg_val = 0;
+    esp_err_t err = lora_read_regs(dev, reg_addr, &reg_val, 1);
+    if (err == ESP_OK) {
+        reg_val = (reg_val & ~mask) | (value & mask);
+        err = lora_write_regs(dev, reg_addr, &reg_val, 1);
+    }
+
+    if (lora_exit_config_mode(dev) != ESP_OK) {
+        return ESP_FAIL;
+    }
+
+    return err;
 }
 
 esp_err_t lora_init(lora_dev_t *dev) {
     if (dev == NULL) return ESP_ERR_INVALID_ARG;
 
     uart_config_t uart_config = {
-        .baud_rate = dev->baud_rate,
+        .baud_rate = 9600,
         .data_bits = UART_DATA_8_BITS,
         .parity    = UART_PARITY_DISABLE,
         .stop_bits = UART_STOP_BITS_1,
@@ -51,8 +158,9 @@ esp_err_t lora_init(lora_dev_t *dev) {
 
     esp_err_t err;
 
-    // buffer RX = 256 bytes | buffer TX = 256 bytes
-    err = uart_driver_install(dev->uart_num, 256, 256, 0, NULL, 0);
+
+    // buffer RX = 512 bytes | buffer TX = 256 bytes
+    err = uart_driver_install(dev->uart_num, 512, 256, 0, NULL, 0);
     if (err != ESP_OK) return err;
     err = uart_param_config(dev->uart_num, &uart_config);
     if (err != ESP_OK) return err;
@@ -61,7 +169,9 @@ esp_err_t lora_init(lora_dev_t *dev) {
 
     gpio_set_direction(dev->m0_pin, GPIO_MODE_OUTPUT);
     gpio_set_direction(dev->m1_pin, GPIO_MODE_OUTPUT);
+
     gpio_set_direction(dev->aux_pin, GPIO_MODE_INPUT);
+    gpio_set_pull_mode(dev->aux_pin, GPIO_PULLUP_ONLY);
 
     // normal mode
     gpio_set_level(dev->m0_pin, 0);
@@ -81,274 +191,78 @@ esp_err_t lora_set_address(lora_dev_t *dev, uint16_t address) {
 
     if (lora_enter_config_mode(dev) != ESP_OK) return ESP_FAIL;
 
-    uint8_t addh = (address >> 8) & 0xFF;
-    uint8_t addl = address & 0xFF;
+    uint8_t addr_bytes[2] = {
+        (uint8_t)((address >> 8) & 0xFF), // ADDH (0x00)
+        (uint8_t)(address & 0xFF)         // ADDL (0x01)
+    };
 
-    // write ADDH (0x00) and ADDL (0x01)
-    uint8_t write_cmd[5] = {0xC2, 0x00, 0x02, addh, addl};
-    uart_write_bytes(dev->uart_num, (const uint8_t *)write_cmd, 5);
-    uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100));
+    esp_err_t err = lora_write_regs(dev, 0x00, addr_bytes, 2);
 
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
+    if (lora_exit_config_mode(dev) != ESP_OK) {
+        return ESP_FAIL;
+    }
 
-    return lora_exit_config_mode(dev);
+    return err;
 }
 
 esp_err_t lora_set_channel(lora_dev_t *dev, uint8_t channel) {
     if (dev == NULL) return ESP_ERR_INVALID_ARG;
+    if (channel > 80) return ESP_ERR_INVALID_ARG;
 
     if (lora_enter_config_mode(dev) != ESP_OK) return ESP_FAIL;
 
-    // channel reg (0x04)
-    uint8_t write_cmd[4] = {0xC2, 0x04, 0x01, channel};
-    uart_write_bytes(dev->uart_num, (const uint8_t *)write_cmd, 4);
-    uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100));
+    esp_err_t err = lora_write_regs(dev, 0x04, &channel, 1);
 
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
-
-    return lora_exit_config_mode(dev);
-}
-
-esp_err_t lora_set_rssi(lora_dev_t *dev, bool enable) {
-    if (dev == NULL) return ESP_ERR_INVALID_ARG;
-
-    if (lora_enter_config_mode(dev) != ESP_OK) return ESP_FAIL;
-
-    // read REG4
-    uint8_t read_cmd[3] = {0xC1, 0x05, 0x01};
-    uart_write_bytes(dev->uart_num, (const uint8_t *)read_cmd, 3);
-    uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100));
-
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
-
-    // read response [header, address, length, value]
-    uint8_t response[4] = {0};
-    int len = uart_read_bytes(dev->uart_num, response, 4, pdMS_TO_TICKS(200));
-
-    if (len != 4 || response[0] != 0xC1 || response[1] != 0x05) {
-        // communication failed: back to normal mode
-        lora_exit_config_mode(dev);
+    if (lora_exit_config_mode(dev) != ESP_OK) {
         return ESP_FAIL;
     }
 
-    uint8_t reg3_val = response[3];
-    if (enable) {
-        reg3_val |= 0x80;
-    } else {
-        reg3_val &= 0x7F;
-    }
+    return err;
+}
 
-    // write REG4
-    uint8_t write_cmd[4] = {0xC2, 0x05, 0x01, reg3_val};
-    uart_write_bytes(dev->uart_num, (const uint8_t *)write_cmd, 4);
-    uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100));
-
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
-
-    return lora_exit_config_mode(dev);
+esp_err_t lora_set_packet_rssi(lora_dev_t *dev, bool enable) {
+    return lora_update_reg_bits(dev, 0x05, 0x80, enable ? 0x80 : 0x00);
 }
 
 esp_err_t lora_set_air_data_rate(lora_dev_t *dev, lora_air_data_rate_t rate) {
-    if (dev == NULL) return ESP_ERR_INVALID_ARG;
-
-    if (lora_enter_config_mode(dev) != ESP_OK) return ESP_FAIL;
-
-    // read REG1
-    uint8_t read_cmd[3] = {0xC1, 0x02, 0x01};
-    uart_write_bytes(dev->uart_num, (const uint8_t *)read_cmd, 3);
-    uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100));
-
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
-
-    // read response
-    uint8_t response[4] = {0};
-    int len = uart_read_bytes(dev->uart_num, response, 4, pdMS_TO_TICKS(500));
-
-    if (len != 4 || response[0] != 0xC1 || response[1] != 0x02) {
-        // communication failed: back to normal mode
-        lora_exit_config_mode(dev);
-        return ESP_FAIL;
-    }
-
-    uint8_t reg1_val = response[3];
-    reg1_val &= 0xF8; // clear bits [2:0] (Air Data Rate)
-    reg1_val |= (rate & 0x07); // set new air data rate
-
-    // write REG1
-    uint8_t write_cmd[4] = {0xC2, 0x02, 0x01, reg1_val};
-    uart_write_bytes(dev->uart_num, (const uint8_t *)write_cmd, 4);
-    uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100));
-
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
-
-    return lora_exit_config_mode(dev);
+    return lora_update_reg_bits(dev, 0x02, 0x07, (uint8_t)rate);
 }
 
 esp_err_t lora_set_power(lora_dev_t *dev, lora_power_t power) {
-    if (dev == NULL) return ESP_ERR_INVALID_ARG;
-
-    if (lora_enter_config_mode(dev) != ESP_OK) return ESP_FAIL;
-
-    // read REG2
-    uint8_t read_cmd[3] = {0xC1, 0x03, 0x01};
-    uart_write_bytes(dev->uart_num, (const uint8_t *)read_cmd, 3);
-    uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100));
-
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
-
-    // read response
-    uint8_t response[4] = {0};
-    int len = uart_read_bytes(dev->uart_num, response, 4, pdMS_TO_TICKS(500));
-
-    if (len != 4 || response[0] != 0xC1 || response[1] != 0x03) {
-        // communication failed: back to normal mode
-        lora_exit_config_mode(dev);
-        return ESP_FAIL;
-    }
-
-    uint8_t reg2_val = response[3];
-    reg2_val &= 0xFC; // clear bits
-    reg2_val |= (power & 0x03); // set new power
-
-    // write REG2 (0x03)
-    uint8_t write_cmd[4] = {0xC2, 0x03, 0x01, reg2_val};
-    uart_write_bytes(dev->uart_num, (const uint8_t *)write_cmd, 4);
-    uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100));
-
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
-
-    return lora_exit_config_mode(dev);
+    return lora_update_reg_bits(dev, 0x03, 0x03, (uint8_t)power);
 }
 
-esp_err_t lora_set_packet_timeout(lora_dev_t *dev, lora_subpacket_t size) {
-    if (dev == NULL) return ESP_ERR_INVALID_ARG;
-
-    if (lora_enter_config_mode(dev) != ESP_OK) return ESP_FAIL;
-
-    // read REG2
-    uint8_t read_cmd[3] = {0xC1, 0x03, 0x01};
-    uart_write_bytes(dev->uart_num, (const uint8_t *)read_cmd, 3);
-    uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100));
-
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
-
-    // read response
-    uint8_t response[4] = {0};
-    int len = uart_read_bytes(dev->uart_num, response, 4, pdMS_TO_TICKS(500));
-
-    if (len != 4 || response[0] != 0xC1 || response[1] != 0x03) {
-        // communication failed: back to normal mode
-        lora_exit_config_mode(dev);
-        return ESP_FAIL;
-    }
-
-    uint8_t reg2_val = response[3];
-    reg2_val &= 0x3F; // clear bits
-    reg2_val |= (size & 0xC0); // set new packet timeout
-
-    uint8_t write_cmd[4] = {0xC2, 0x03, 0x01, reg2_val};
-    uart_write_bytes(dev->uart_num, (const uint8_t *)write_cmd, 4);
-    uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100));
-
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
-
-    return lora_exit_config_mode(dev);
+esp_err_t lora_set_subpacket_size(lora_dev_t *dev, lora_subpacket_t size) {
+    return lora_update_reg_bits(dev, 0x03, 0xC0, (uint8_t)size);
 }
 
 esp_err_t lora_set_module_uart_baud(lora_dev_t *dev, lora_uart_baud_t baud) {
-    if (dev == NULL) return ESP_ERR_INVALID_ARG;
-
-    if (lora_enter_config_mode(dev) != ESP_OK) return ESP_FAIL;
-
-    // read REG1
-    uint8_t read_cmd[3] = {0xC1, 0x02, 0x01};
-    uart_write_bytes(dev->uart_num, (const uint8_t *)read_cmd, 3);
-    uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100));
-
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
-
-    // read response
-    uint8_t response[4] = {0};
-    int len = uart_read_bytes(dev->uart_num, response, 4, pdMS_TO_TICKS(200));
-
-    if (len != 4 || response[0] != 0xC1 || response[1] != 0x02) {
-        // communication failed: back to normal mode
-        lora_exit_config_mode(dev);
-        return ESP_FAIL;
-    }
-
-    uint8_t reg1_val = response[3];
-    reg1_val &= 0x1F; // clear bits
-    reg1_val |= (baud & 0xE0); // set new uart baud
-
-    // write REG1 (0x01)
-    uint8_t write_cmd[4] = {0xC2, 0x02, 0x01, reg1_val};
-    uart_write_bytes(dev->uart_num, (const uint8_t *)write_cmd, 4);
-    uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100));
-
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
-
-    return lora_exit_config_mode(dev);
+    return lora_update_reg_bits(dev, 0x02, 0xE0, (uint8_t)baud);
 }
 
 esp_err_t lora_set_transmission_mode(lora_dev_t *dev, lora_transmission_mode_t mode) {
-    if (dev == NULL) return ESP_ERR_INVALID_ARG;
-
-    if (lora_enter_config_mode(dev) != ESP_OK) return ESP_FAIL;
-
-    // read REG4
-    uint8_t read_cmd[3] = {0xC1, 0x05, 0x01};
-    uart_write_bytes(dev->uart_num, (const uint8_t *)read_cmd, 3);
-    uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100));
-
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
-
-    uint8_t response[4] = {0};
-    int len = uart_read_bytes(dev->uart_num, response, 4, pdMS_TO_TICKS(500));
-
-    if (len != 4 || response[0] != 0xC1 || response[1] != 0x05) {
-        lora_exit_config_mode(dev);
-        return ESP_FAIL;
-    }
-
-    uint8_t reg4_val = response[3];
-    reg4_val &= 0xBF; // clear bits
-    reg4_val |= ((mode & 0x01) << 6); // set new transmission mode
-
-    // write REG4 (0x05)
-    uint8_t write_cmd[4] = {0xC2, 0x05, 0x01, reg4_val};
-    uart_write_bytes(dev->uart_num, (const uint8_t *)write_cmd, 4);
-    uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(100));
-
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) return ESP_FAIL;
-
-    return lora_exit_config_mode(dev);
+    return lora_update_reg_bits(dev, 0x05, 0x40, ((uint8_t)mode & 0x01) << 6);
 }
 
 
-
 int lora_send_bytes(lora_dev_t *dev, uint8_t *bytes, size_t size) {
-    if (dev == NULL) return 0;
+    if (dev == NULL || bytes == NULL || size == 0) return -1;
 
-    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) { // lora aux timeout
+    // lora aux timeout
+    if (!lora_wait_aux(dev, pdMS_TO_TICKS(1000))) {
         return -1;
     }
 
     int written = uart_write_bytes(dev->uart_num, bytes, size);
+    if (written != (int)size) {
+        return -1;
+    }
+
+    if (uart_wait_tx_done(dev->uart_num, pdMS_TO_TICKS(1000)) != ESP_OK) {
+        return -1;
+    }
+
+    vTaskDelay(pdMS_TO_TICKS(5));
 
     if (!lora_wait_aux(dev, pdMS_TO_TICKS(2000))) {
         return -1;
@@ -358,7 +272,7 @@ int lora_send_bytes(lora_dev_t *dev, uint8_t *bytes, size_t size) {
 }
 
 int lora_receive_bytes(lora_dev_t *dev, uint8_t *bytes, size_t size, TickType_t timeout) {
-    if (dev == NULL) return -1;
+    if (dev == NULL || bytes == NULL || size == 0) return -1;
 
     return uart_read_bytes(dev->uart_num, bytes, size, timeout);
 }

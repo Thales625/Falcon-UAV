@@ -20,11 +20,15 @@
 #define LED_PIN GPIO_NUM_2
 #define BOOT_PIN GPIO_NUM_0
 
-#define ADC_UNIT     ADC_UNIT_2
 #define ADC_ATTEN    ADC_ATTEN_DB_12
 #define ADC_BITWIDTH ADC_BITWIDTH_12
-#define ADC_CH_Y     ADC_CHANNEL_3 // GPIO 15 (VRY)
-#define ADC_CH_X     ADC_CHANNEL_0 // GPIO 4  (VRX)
+
+#define JOY_ADC_UNIT     ADC_UNIT_2
+#define JOY_ADC_CH_Y     ADC_CHANNEL_3 // GPIO 15 (VRY)
+#define JOY_ADC_CH_X     ADC_CHANNEL_0 // GPIO 4  (VRX)
+
+#define THRUSTER_ADC_UNIT ADC_UNIT_1
+#define THRUSTER_ADC_CH   ADC_CHANNEL_6 // GPIO 34
 
 const int DEADZONE = 50;
 
@@ -33,7 +37,8 @@ const int DEADZONE = 50;
 static const char* TAG = "joystick";
 #endif
 
-static adc_oneshot_unit_handle_t adc_handle;
+static adc_oneshot_unit_handle_t thruster_adc_handle;
+static adc_oneshot_unit_handle_t joy_adc_handle;
 static int center_x=0, center_y=0;
 static int max_x=0, max_y=0;
 static int min_x=4095, min_y=4095;
@@ -60,16 +65,19 @@ static void joystick_task(void *arg) {
     // frequency
     TickType_t last_tick = xTaskGetTickCount();
 
+    // thruster
+    int raw_thruster=0;
+    float value_thruster=0.0f;
+
     // joystick
     int raw_x=0, raw_y=0;
     int delta_x, delta_y;
-    float value_x = 0.0f, value_y = 0.0f;
+    float value_x=0.0f, value_y=0.0f;
 
+    #ifndef DEBUG
     // comm
     uint8_t recv_data;
     int recv_len;
-
-    #ifndef DEBUG
     uart_flush_input(PORT_USB);
     #endif
 
@@ -78,9 +86,18 @@ static void joystick_task(void *arg) {
         vTaskDelayUntil(&last_tick, JOYSTICK_INTERVAL);
 
         // read joystick
-        adc_oneshot_read(adc_handle, ADC_CH_X, &raw_x);
-        adc_oneshot_read(adc_handle, ADC_CH_Y, &raw_y);
+        adc_oneshot_read(joy_adc_handle, JOY_ADC_CH_X, &raw_x);
+        adc_oneshot_read(joy_adc_handle, JOY_ADC_CH_Y, &raw_y);
 
+        // read thruster
+        adc_oneshot_read(thruster_adc_handle, THRUSTER_ADC_CH, &raw_thruster);
+
+        #ifdef DEBUG
+        ESP_LOGI(TAG, "X: %d | Y: %d | THRUSTER: %d", raw_x, raw_y, raw_thruster);
+        // ESP_LOGI(TAG, "THRUSTER: %d", raw_thruster);
+        // ESP_LOGI(TAG, "X: %d | Y: %d", raw_x, raw_y);
+        // ESP_LOGI(TAG, "X: %.2f (raw: %d, min: %d, max: %d) | Y: %.2f", value_x, raw_x, min_x, max_x, value_y);
+        #else
         // limit readings
         if (raw_x > max_x) raw_x = max_x;
         if (raw_x < min_x) raw_x = min_x;
@@ -123,8 +140,12 @@ static void joystick_task(void *arg) {
             if (value_y < -1.0f) value_y = -1.0f;
         }
 
+        // thruster
+        value_thruster = 1.0f-(float)(raw_thruster)/4095.0f;
+        if (value_thruster > 1.0f) value_thruster = 1.0f;
+        else if (value_thruster < 0.0f) value_thruster = 0.0f;
+
         // handle comm
-        #ifndef DEBUG
         gpio_set_level(LED_PIN, 0);
 
         recv_len = uart_read_bytes(PORT_USB, &recv_data, 1, TIMEOUT_LOOP);
@@ -133,14 +154,12 @@ static void joystick_task(void *arg) {
                 uart_write_bytes(PORT_USB, (const void*)&value_x, sizeof(float));
             } else if (recv_data == 1) { // python request value_y
                 uart_write_bytes(PORT_USB, (const void*)&value_y, sizeof(float));
+            } else if (recv_data == 2) { // python request value_thruster
+                uart_write_bytes(PORT_USB, (const void*)&value_thruster, sizeof(float));
             }
 
             gpio_set_level(LED_PIN, 1);
         }
-
-        #else
-        // ESP_LOGI(TAG, "X: %d | Y: %d", raw_x, raw_y);
-        ESP_LOGI(TAG, "X: %.2f (raw: %d, min: %d, max: %d) | Y: %.2f", value_x, raw_x, min_x, max_x, value_y);
         #endif
     }
     vTaskDelete(NULL);
@@ -149,20 +168,31 @@ static void joystick_task(void *arg) {
 void app_main(void) {
     // ADC configuration
     {
-        adc_oneshot_unit_init_cfg_t init_config = {
-            .unit_id = ADC_UNIT,
-            .ulp_mode = ADC_ULP_MODE_DISABLE,
-        };
-
-        adc_oneshot_new_unit(&init_config, &adc_handle);
-
         adc_oneshot_chan_cfg_t chan_config = {
             .bitwidth = ADC_BITWIDTH,
             .atten = ADC_ATTEN,
         };
 
-        adc_oneshot_config_channel(adc_handle, ADC_CH_X, &chan_config);
-        adc_oneshot_config_channel(adc_handle, ADC_CH_Y, &chan_config);
+        // JOYSTICK
+        adc_oneshot_unit_init_cfg_t joy_init_config = {
+            .unit_id = JOY_ADC_UNIT,
+            .ulp_mode = ADC_ULP_MODE_DISABLE,
+        };
+
+        adc_oneshot_new_unit(&joy_init_config, &joy_adc_handle);
+
+        adc_oneshot_config_channel(joy_adc_handle, JOY_ADC_CH_X, &chan_config);
+        adc_oneshot_config_channel(joy_adc_handle, JOY_ADC_CH_Y, &chan_config);
+
+        // THRUSTER
+        adc_oneshot_unit_init_cfg_t thruster_init_config = {
+            .unit_id = THRUSTER_ADC_UNIT,
+            .ulp_mode = ADC_ULP_MODE_DISABLE,
+        };
+
+        adc_oneshot_new_unit(&thruster_init_config, &thruster_adc_handle);
+
+        adc_oneshot_config_channel(thruster_adc_handle, THRUSTER_ADC_CH, &chan_config);
     }
 
     // GPIO OUT configuration
@@ -185,7 +215,7 @@ void app_main(void) {
         gpio_config_t in_conf = {
             .pin_bit_mask = 1ULL << BOOT_PIN,
             .mode = GPIO_MODE_INPUT,
-            .pull_up_en = GPIO_PULLUP_DISABLE,
+            .pull_up_en = GPIO_PULLUP_ENABLE,
             .pull_down_en = GPIO_PULLDOWN_DISABLE,
             .intr_type = GPIO_INTR_DISABLE
         };
@@ -218,8 +248,8 @@ void app_main(void) {
         const uint32_t calib_samples=100;
         for (uint32_t i=0; i<calib_samples; i++) {
             int temp_x = 0, temp_y = 0;
-            adc_oneshot_read(adc_handle, ADC_CH_X, &temp_x);
-            adc_oneshot_read(adc_handle, ADC_CH_Y, &temp_y);
+            adc_oneshot_read(joy_adc_handle, JOY_ADC_CH_X, &temp_x);
+            adc_oneshot_read(joy_adc_handle, JOY_ADC_CH_Y, &temp_y);
             sum_x += temp_x;
             sum_y += temp_y;
             vTaskDelay(pdMS_TO_TICKS(10));
@@ -248,8 +278,8 @@ void app_main(void) {
             }
 
             // read joystick
-            adc_oneshot_read(adc_handle, ADC_CH_X, &raw_x);
-            adc_oneshot_read(adc_handle, ADC_CH_Y, &raw_y);
+            adc_oneshot_read(joy_adc_handle, JOY_ADC_CH_X, &raw_x);
+            adc_oneshot_read(joy_adc_handle, JOY_ADC_CH_Y, &raw_y);
 
             // update bounds
             if (raw_x > max_x) max_x = raw_x;

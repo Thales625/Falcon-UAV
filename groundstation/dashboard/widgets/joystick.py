@@ -1,84 +1,93 @@
-from PyQt6.QtWidgets import QWidget
+from PyQt6.QtWidgets import QWidget, QCheckBox, QVBoxLayout
 from PyQt6.QtGui import QPainter, QColor, QPen
-from PyQt6.QtCore import Qt, QPointF, pyqtSignal
-
-from joystick import Joystick
-
+from PyQt6.QtCore import Qt, QPointF
 import math
 
-class JoystickWidget(QWidget):
-    moved = pyqtSignal(float, float)
+class JoystickCanvas(QWidget):
+    BASE_RADIUS = 70
+    STICK_RADIUS = 25
 
     def __init__(self, parent=None):
         super().__init__(parent)
-
-        self.joy_comm = Joystick() # DEBUG
-        self.joy_comm.connect(port="/dev/ttyUSB1")
-
-        self.setMinimumSize(180, 180)
-
+        self.value = (0.0, 0.0)
+        self.using_mouse = False
         self.stick_pos = QPointF(0, 0)
+        self.setMinimumSize(160, 160)
 
-        self.base_radius = 70
-        self.stick_radius = 25
+    def mousePressEvent(self, event):
+        self.using_mouse = True
+        self._update_stick(event.position())
+
+    def mouseMoveEvent(self, event):
+        self._update_stick(event.position())
+
+    def mouseReleaseEvent(self, event):
+        self.using_mouse = False
+        self.stick_pos = QPointF(0, 0)
+        self.value = (0.0, 0.0)
+        self.update()
+
+    def _update_stick(self, pos):
+        center = QPointF(self.width() / 2, self.height() / 2)
+        delta = pos - center
+        dist = math.hypot(delta.x(), delta.y())
+
+        if dist > self.BASE_RADIUS:
+            scale = self.BASE_RADIUS / dist
+            delta = QPointF(delta.x() * scale, delta.y() * scale)
+
+        self.stick_pos = delta
+
+        x = delta.x() / self.BASE_RADIUS
+        y = delta.y() / self.BASE_RADIUS
+        self.value = (x, y)
+
+        self.update()
 
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        center = QPointF(self.width()/2, self.height()/2)
+        center = QPointF(self.width() / 2, self.height() / 2)
 
         # BASE
         painter.setPen(QPen(QColor("#555"), 3))
         painter.setBrush(QColor("#222"))
-        painter.drawEllipse(center, self.base_radius, self.base_radius)
+        painter.drawEllipse(center, self.BASE_RADIUS, self.BASE_RADIUS)
 
         # STICK
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor("#00AAFF"))
+        painter.drawEllipse(center + self.stick_pos, self.STICK_RADIUS, self.STICK_RADIUS)
 
-        painter.drawEllipse(center + self.stick_pos, self.stick_radius, self.stick_radius)
 
-    def mouseMoveEvent(self, event):
-        self._update_stick(event.position())
+class JoystickWidget(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
 
-    def mousePressEvent(self, event):
-        self._update_stick(event.position())
+        self.enable_controller = True
 
-    def mouseReleaseEvent(self, event):
-        self.stick_pos = QPointF(0, 0)
-        self.moved.emit(0.0, 0.0)
-        self.update()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 5)
+        layout.setSpacing(4)
 
-    def _update_stick(self, pos):
-        center = QPointF(self.width()/2, self.height()/2)
+        self.canvas = JoystickCanvas(self)
+        layout.addWidget(self.canvas, stretch=1)
 
-        delta = pos - center
+        self.checkbox = QCheckBox("Enable Controller")
+        self.checkbox.setChecked(self.enable_controller)
+        self.checkbox.toggled.connect(self.set_enable_controller)
+        layout.addWidget(self.checkbox, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        dist = math.hypot(delta.x(), delta.y())
+    @property
+    def value(self) -> tuple[float, float]:
+        return self.canvas.value
 
-        if dist > self.base_radius:
-            scale = self.base_radius / dist
+    def value_from_controller(self, x:float, y:float):
+        if self.enable_controller and not self.canvas.using_mouse:
+            self.canvas.value = (x, y)
+            self.canvas.stick_pos = QPointF(x*self.canvas.BASE_RADIUS, y*self.canvas.BASE_RADIUS)
+            self.canvas.update()
 
-            delta = QPointF(delta.x() * scale, delta.y() * scale)
-
-        self.stick_pos = delta
-
-        x =  delta.x() / self.base_radius
-        y = -delta.y() / self.base_radius
-
-        self.moved.emit(x, y)
-
-        self.update()
-
-    def tick(self):
-        if self.joy_comm.enabled:
-            pos = self.joy_comm.request_package()
-            if pos is not None and len(pos) == 2 :
-                # validate range
-                if math.isnan(pos[0]) or pos[0] < -1.0 or pos[0] > 1.0: return
-                if math.isnan(pos[1]) or pos[1] < -1.0 or pos[1] > 1.0: return
-
-                self.stick_pos = QPointF(pos[0]*self.base_radius, pos[1]*self.base_radius)
-                self.moved.emit(pos[0], pos[1])
-                self.update()
+    def set_enable_controller(self, checked:bool):
+        self.enable_controller = checked

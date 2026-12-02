@@ -9,8 +9,9 @@ class WidgetManager:
 
     def tick(self, now):
         for widget in self.widgets:
+            if widget.interval is None: continue
             if not widget.active: continue
-            if widget.interval is not None and now - widget._last_update < widget.interval: continue
+            if now - widget._last_update < widget.interval: continue
             if not widget.persistent and not widget.isVisible(): continue
 
             widget._last_update = now

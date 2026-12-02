@@ -294,8 +294,8 @@ class NavballWidget(Widget):
         layout.addWidget(self._canvas)
 
         # text info
-        lbl = QLabel()
-        lbl.setStyleSheet("""
+        self.lbl = QLabel()
+        self.lbl.setStyleSheet("""
             QLabel {
                 font-family: Monospace;
                 font-size: 14px;
@@ -303,9 +303,9 @@ class NavballWidget(Widget):
                 color: white;
             }
         """)
-        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl.setText(" ROLL --°\nPITCH --°\n  YAW --°")
-        layout.addWidget(lbl)
+        self.lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl.setText(" ROLL --°\nPITCH --°\n  YAW --°")
+        layout.addWidget(self.lbl)
 
     def tick(self): # polling
         roll = self.store.get(self.roll_key, -1)
@@ -314,12 +314,17 @@ class NavballWidget(Widget):
 
         if roll is None or pitch is None or yaw is None: return
 
+        rad_2_deg = 180.0/3.14159265
+        roll *= rad_2_deg
+        pitch *= rad_2_deg
+        yaw *= rad_2_deg
+
         THRESHOLD = 0.05
         if abs(roll-self._canvas.roll)<THRESHOLD and abs(pitch-self._canvas.pitch)<THRESHOLD and abs(yaw-self._canvas.yaw)<THRESHOLD:
             return
 
         # update text
-        lbl.setText(f" ROLL {roll:05.1f}°\nPITCH {pitch:05.1f}°\n  YAW {yaw:05.1f}°")
+        self.lbl.setText(f" ROLL {roll:05.1f}°\nPITCH {pitch:05.1f}°\n  YAW {yaw:05.1f}°")
 
         # update OpenGL canvas
         self._canvas.roll = roll

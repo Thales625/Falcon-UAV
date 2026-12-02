@@ -42,11 +42,25 @@ struct __attribute__((packed)) telemetry_payload_t {
     float battery_voltage;
     float altitude;
 
+<<<<<<< Updated upstream
     // navigation
     // float position[3];
     // float velocity[3];
     // float orientation[3];
     float angular_velocity[3];
+=======
+    // gps data
+    int32_t lat_nmea;
+    int32_t lon_nmea;
+    uint8_t satellites;
+
+    // navigation
+    float roll;
+    float pitch;
+    float yaw;
+
+    float altitude;
+>>>>>>> Stashed changes
 };
 
 struct __attribute__((packed)) telemetry_packet_t {

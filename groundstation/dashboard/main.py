@@ -26,6 +26,7 @@ if __name__ == "__main__":
     flight_phase_enum = parse_flight_phases(header_path)
     phase_by_value = {v: k.replace("_", " ").lower().capitalize() for k, v in flight_phase_enum.items()}
 
+<<<<<<< Updated upstream
     # LEFT PANEL
     status_widget = window.register_widget(
         StatusWidget(
@@ -42,6 +43,32 @@ if __name__ == "__main__":
             interval=STATUS_INTERVAL
         )
     )
+=======
+    # create panels
+    widgets = [
+        # left col
+        ([
+            StatusWidget(
+                "Flight status",
+                window.telemetry_link,
+                window.store,
+                {
+                    "rssi": lambda val: f"RSSI: {val} dBm",
+                    "ut": lambda val: f"Time: {val:.1f} s",
+                    "phase": lambda val: f"Phase: {phase_by_value[val]}",
+                    "battery_voltage": lambda val: f"Battery: {val:.2f} V",
+                    "satellites": lambda val: f"Satellites: {val}",
+                    "altitude": lambda val: f"Altitude: {val:.2f}",
+                },
+                interval=STATUS_INTERVAL
+            ),
+            TeleWidget(
+                "Comms",
+                window.telemetry_link,
+                interval=COMM_INTERVAL
+            )
+        ], 200),
+>>>>>>> Stashed changes
 
     # CENTRAL PANEL
     accel_widget = window.register_widget(
@@ -63,6 +90,7 @@ if __name__ == "__main__":
         )
     )
 
+<<<<<<< Updated upstream
     # RIGHT PANEL
     navball_widget = window.register_widget(
         NavballWidget(
@@ -85,6 +113,23 @@ if __name__ == "__main__":
             window.telemetry_link,
         )
     )
+=======
+        # right col
+        ([
+            NavballWidget(
+                "Navball",
+                window.store,
+                "roll", "pitch", "yaw",
+                interval=NAVBALL_INTERVAL
+            ),
+            ControllerWidget(
+                "Controller",
+                window.telemetry_link,
+                interval=CONTROLLER_INTERVAL
+            )
+        ], 400)
+    ]
+>>>>>>> Stashed changes
 
     # create docks
     dock_status = window.add_dock(status_widget)

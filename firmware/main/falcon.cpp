@@ -24,6 +24,8 @@
 // components
 #include "gps.h"
 #include "lora.h"
+#include "bmp180.h"
+#include "mpu6050.h"
 // #include "w25q64.h"
 
 // FLASH
@@ -39,6 +41,11 @@
 #define LORA_M1 GPIO_NUM_15
 #define LORA_AUX GPIO_NUM_8
 #define LORA_UART UART_NUM_2
+
+// I2C
+#define SDA_PIN GPIO_NUM_5
+#define SCL_PIN GPIO_NUM_4
+#define I2C_PORT I2C_NUM_0
 
 // GPS
 #define GPS_TX GPIO_NUM_1
@@ -82,14 +89,20 @@ static QueueHandle_t telecommand_queue;
 static led_strip_handle_t led_dev;
 static lora_dev_t lora_dev;
 static gps_dev_t gps_dev;
+static bmp180_dev_t bmp_dev;
+static mpu6050_dev_t mpu_dev;
 
 static adc_continuous_handle_t adc_cont_handle;
 static adc_cali_handle_t adc1_cali_handle;
+
+constexpr auto RAD_2_DEG = 180.0f/3.14159265f;
+constexpr auto DEG_2_RAD = 3.14159265f/180.0f;
 
 enum class AbortCode : uint8_t {
     GPIO_INIT = 1,
     ADC_INIT,
     PWM_INIT,
+    I2C_INIT,
     LORA_INIT,
     GPS_INIT,
     W25QXX_INIT,
@@ -226,6 +239,12 @@ static void avionics_task(void *arg) {
     // flight logic
     FlightLogic flight_logic;
 
+    // sensors data
+    vector3f_t acceleration = {0, 0, 0};
+    vector3f_t angular_velocity = {0, 0, 0};
+    uint32_t pressure = 0;
+    float temperature = 0.0f;
+
     // telemetry
     telecommand_payload_t tc_payload;
     telemetry_payload_t tm_payload;
@@ -244,8 +263,35 @@ static void avionics_task(void *arg) {
 
         // JOB 1 - (measure + control) - 50 Hz
         {
-            // update ut
-            flight_logic.ut = static_cast<uint32_t>(esp_timer_get_time()/1000ULL);
+            flight_logic.measurement.ut = static_cast<uint32_t>(esp_timer_get_time()/1000ULL);
+
+            // BMP180: read data
+            if (bmp180_measure(&bmp_dev, &temperature, &pressure, BMP180_MODE_STANDARD) == ESP_OK) {
+                flight_logic.measurement.pressure = static_cast<float>(pressure);
+            } else {
+                flight_logic.measurement.pressure = 0.0f;
+                ESP_LOGW(TAG, "BMP180: read failed");
+            }
+
+            // MPU6050: read data
+            if (mpu6050_get_motion(&mpu_dev, &acceleration, &angular_velocity) == ESP_OK) {
+                flight_logic.measurement.acceleration[0] = acceleration.x;
+                flight_logic.measurement.acceleration[1] = acceleration.y;
+                flight_logic.measurement.acceleration[2] = acceleration.z;
+                flight_logic.measurement.angular_velocity[0] = angular_velocity.x * DEG_2_RAD;
+                flight_logic.measurement.angular_velocity[1] = angular_velocity.y * DEG_2_RAD;
+                flight_logic.measurement.angular_velocity[2] = angular_velocity.z * DEG_2_RAD;
+            } else {
+                flight_logic.measurement.acceleration[0] = 0.0f;
+                flight_logic.measurement.acceleration[1] = 0.0f;
+                flight_logic.measurement.acceleration[2] = 0.0f;
+                flight_logic.measurement.angular_velocity[0] = 0.0f;
+                flight_logic.measurement.angular_velocity[1] = 0.0f;
+                flight_logic.measurement.angular_velocity[2] = 0.0f;
+                ESP_LOGW(TAG, "MPU6050: read failed");
+            }
+
+            // ESP_LOGI(TAG, "accel=(%.2f, %.2f, %.2f) | ang vel=(%.2f, %.2f, %.2f)", acceleration.x, acceleration.y, acceleration.z, angular_velocity.x, angular_velocity.y, angular_velocity.z);
 
             // update flight logic
             flight_logic.update();
@@ -270,25 +316,30 @@ static void avionics_task(void *arg) {
         // JOB 4 - (TC WDT + logging) - 2 Hz
         if (cicle_counter % 25 == 3) {
             // detect TC WDT
-            if (flight_logic.is_armed() && flight_logic.ut - tc_last_time > MAX_WDT) {
+            if (flight_logic.is_armed() && flight_logic.measurement.ut - tc_last_time > MAX_WDT) {
                 flight_logic.disarm();
             }
 
             // logging
             // ESP_LOGI(TAG, "ut: %d | roll: %.2f | pitch: %.2f | throttle: %.2f", flight_logic.ut, flight_logic.output_cmd[0], flight_logic.output_cmd[1], flight_logic.output_cmd[2]);
+            // ESP_LOGI(TAG, "accel=(%.2f, %.2f, %.2f) | ang vel=(%.2f, %.2f, %.2f)", acceleration.x, acceleration.y, acceleration.z, angular_velocity.x, angular_velocity.y, angular_velocity.z);
+
+            // const auto euler = flight_logic.get_orientation().to_euler();
+            // ESP_LOGI(TAG, "roll=%.2f | pitch=%.2f | yaw=%.2f", euler[0] * RAD_2_DEG, euler[1] * RAD_2_DEG, euler[2] * RAD_2_DEG);
         }
 
         // JOB 5 - (battery monitor) - 1 Hz
         if (cicle_counter % 50 == 4) {
             // read battery level
-            battery_voltage = read_battery_voltage();
+            const float new_bat_voltage = read_battery_voltage();
+            if (new_bat_voltage > 0.0f) battery_voltage = new_bat_voltage;
         }
 
         if (++cicle_counter >= 100) cicle_counter = 0;
 
         // consume telecommand
         if (xQueueReceive(telecommand_queue, &tc_payload, 0) == pdTRUE) {
-            tc_last_time = flight_logic.ut;
+            tc_last_time = flight_logic.measurement.ut;
 
             switch (tc_payload.id) {
                 case TelecommandID::DISARM:
@@ -320,12 +371,19 @@ static void avionics_task(void *arg) {
         // telemetry supply
         if (ulTaskNotifyTake(pdTRUE, 0) > 0) {
             // populate telemetry
-            tm_payload.ut = flight_logic.ut;
+            tm_payload.ut = flight_logic.measurement.ut;
             tm_payload.phase = flight_logic.get_phase();
             tm_payload.battery_voltage = battery_voltage;
             tm_payload.lat_nmea = gps_dev.lat_nmea;
             tm_payload.lon_nmea = gps_dev.lon_nmea;
             tm_payload.satellites = gps_dev.satellites;
+
+            const gnc::Vec3f euler = flight_logic.get_orientation().to_euler();
+            tm_payload.roll = -euler[0];
+            tm_payload.pitch = euler[1];
+            tm_payload.yaw = -euler[2];
+
+            tm_payload.altitude = flight_logic.altitude_baro;
 
             xQueueOverwrite(telemetry_queue, &tm_payload);
         }
@@ -369,8 +427,8 @@ static void lora_task(void *arg) {
         } else if (xQueueReceive(telemetry_queue, &tm_payload, 0) == pdTRUE) { // telemetry
             tm_packet.payload = tm_payload;
             tm_packet.checksum = crc16((const uint8_t*)&tm_payload, sizeof(telemetry_payload_t));
-
             lora_send_bytes(&lora_dev, (uint8_t *)&tm_packet, sizeof(tm_packet));
+            // ESP_LOGI(TAG, "Transmit TM: Window=%d", window_time);
         }
         const uint32_t last_tx_time = static_cast<uint32_t>(esp_timer_get_time()/1000ULL);
         const uint32_t window_close_time = last_tx_time + window_time + rtt;
@@ -633,6 +691,52 @@ extern "C" void app_main(void) {
         );
     }
 
+    // I2C initialization
+    {
+        AVIONICS_ERROR_CHECK(
+            i2cdev_init(),
+            AbortCode::I2C_INIT,
+            "I2C failed to init"
+        );
+        ESP_LOGI(TAG, "I2C driver initialized");
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+
+    // MPU6050 initialization
+    {
+        mpu6050_init_desc(
+            &mpu_dev,
+            MPU6050_I2C_ADDRESS_LOW,
+            I2C_PORT,
+            SDA_PIN,
+            SCL_PIN
+        );
+        vTaskDelay(pdMS_TO_TICKS(50));
+
+        AVIONICS_ERROR_CHECK(mpu6050_init(&mpu_dev), AbortCode::I2C_INIT, "MPU6050 failed to init");
+        AVIONICS_ERROR_CHECK(mpu6050_set_full_scale_gyro_range(&mpu_dev, MPU6050_GYRO_RANGE_250), AbortCode::I2C_INIT, "MPU6050 failed to set gyro range");
+        AVIONICS_ERROR_CHECK(mpu6050_set_full_scale_accel_range(&mpu_dev, MPU6050_ACCEL_RANGE_8), AbortCode::I2C_INIT, "MPU6050 failed to set accel range");
+        AVIONICS_ERROR_CHECK(mpu6050_set_dlpf_mode(&mpu_dev, MPU6050_DLPF_3), AbortCode::I2C_INIT, "MPU6050 failed to set DLPF mode");
+
+        ESP_LOGI(TAG, "MPU6050 initialized");
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+
+    // BMP180 initialization
+    {
+        bmp180_init_desc(
+            &bmp_dev,
+            I2C_PORT,
+            SDA_PIN,
+            SCL_PIN
+        );
+        vTaskDelay(pdMS_TO_TICKS(50));
+
+        AVIONICS_ERROR_CHECK(bmp180_init(&bmp_dev), AbortCode::I2C_INIT, "BMP180 failed to init");
+        ESP_LOGI(TAG, "BMP180 initialized");
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+
     /*
     // W25Q64 initialization
     {
@@ -656,12 +760,14 @@ extern "C" void app_main(void) {
         AVIONICS_ERROR_CHECK(lora_init(&lora_dev), AbortCode::LORA_INIT, "LoRa failed to init");
         // AVIONICS_ERROR_CHECK(lora_set_power(&lora_dev, LORA_POWER_22_DBM), AbortCode::LORA_INIT, "LoRa failed to set power");
         // AVIONICS_ERROR_CHECK(lora_set_power(&lora_dev, LORA_POWER_17_DBM), AbortCode::LORA_INIT, "LoRa failed to set power");
-        AVIONICS_ERROR_CHECK(lora_set_power(&lora_dev, LORA_POWER_13_DBM), AbortCode::LORA_INIT, "LoRa failed to set power");
+        // AVIONICS_ERROR_CHECK(lora_set_power(&lora_dev, LORA_POWER_13_DBM), AbortCode::LORA_INIT, "LoRa failed to set power");
+        AVIONICS_ERROR_CHECK(lora_set_power(&lora_dev, LORA_POWER_10_DBM), AbortCode::LORA_INIT, "LoRa failed to set power");
         AVIONICS_ERROR_CHECK(lora_set_packet_rssi(&lora_dev, false), AbortCode::LORA_INIT, "LoRa failed to set RSSI");
         AVIONICS_ERROR_CHECK(lora_set_address(&lora_dev, TMTC_ADDRESS), AbortCode::LORA_INIT, "LoRa failed to set address");
         AVIONICS_ERROR_CHECK(lora_set_channel(&lora_dev, TMTC_CHANNEL), AbortCode::LORA_INIT, "LoRa failed to set channel");
         AVIONICS_ERROR_CHECK(lora_set_air_data_rate(&lora_dev, TMTC_AIR_DATA_RATE), AbortCode::LORA_INIT, "LoRa failed to set air data rate");
-        AVIONICS_ERROR_CHECK(lora_set_subpacket_size(&lora_dev, LORA_SUBPACKET_32_BYTES), AbortCode::LORA_INIT, "LoRa failed to set subpacket");
+        // TODO: auto select subpacket
+        AVIONICS_ERROR_CHECK(lora_set_subpacket_size(&lora_dev, LORA_SUBPACKET_64_BYTES), AbortCode::LORA_INIT, "LoRa failed to set subpacket");
         AVIONICS_ERROR_CHECK(lora_set_module_uart_baud(&lora_dev, LORA_UART_115200), AbortCode::LORA_INIT, "LoRa failed to set internal module baud rate");
 
         uart_set_baudrate(lora_dev.uart_num, 115200);
@@ -683,6 +789,6 @@ extern "C" void app_main(void) {
     }
 
     // create tasks
-    xTaskCreatePinnedToCore(avionics_task, "avionics", 4096, NULL, 10, &avionics_task_handle, 1); // APP_CPU
+    xTaskCreatePinnedToCore(avionics_task, "avionics", 8192, NULL, 10, &avionics_task_handle, 1); // APP_CPU
     xTaskCreatePinnedToCore(lora_task, "lora", 4096, NULL, 8, &lora_task_handle, 0); // PRO_CPU
 }

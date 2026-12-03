@@ -48,6 +48,11 @@ struct __attribute__((packed)) telemetry_payload_t {
     // gps data
     int32_t lat_nmea, lon_nmea;
     uint8_t satellites;
+
+    // navigation
+    float roll, pitch, yaw;
+
+    float altitude;
 };
 
 struct __attribute__((packed)) telemetry_packet_t {

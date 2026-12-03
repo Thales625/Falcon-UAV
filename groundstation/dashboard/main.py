@@ -43,6 +43,7 @@ if __name__ == "__main__":
                     "phase": lambda val: f"Phase: {phase_by_value[val]}",
                     "battery_voltage": lambda val: f"Battery: {val:.2f} V",
                     "satellites": lambda val: f"Satellites: {val}",
+                    "altitude": lambda val: f"Altitude: {val:.2f}",
                 },
                 interval=STATUS_INTERVAL
             ),
@@ -75,12 +76,12 @@ if __name__ == "__main__":
 
         # right col
         ([
-            # NavballWidget(
-            #     "Navball",
-            #     window.store,
-            #     "orientation[0]", "orientation[1]", "orientation[2]",
-            #     interval=NAVBALL_INTERVAL
-            # ),
+            NavballWidget(
+                "Navball",
+                window.store,
+                "roll", "pitch", "yaw",
+                interval=NAVBALL_INTERVAL
+            ),
             ControllerWidget(
                 "Controller",
                 window.telemetry_link,
